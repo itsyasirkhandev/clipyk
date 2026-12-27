@@ -19,8 +19,11 @@ Commons CC0. Transcoded to mono mp3 128k with ffmpeg.
 
 ## Synthesized in-repo — CC0
 
-`whoosh-soft`, `whoosh-fast`, `swoosh-exit`, `riser-short`, `boom-dramatic`
-and `tape-stop` are generated from pure ffmpeg expressions by
+`whoosh-soft`, `whoosh-fast`, `swoosh-exit`, `swoosh-whip`, `riser-short`,
+`boom-dramatic`, `vine-boom`, `tape-stop`, `notification-ping`,
+`camera-shutter`, `glitch-burst`, `coin-bling`, `success-chime`, `bass-drop`,
+`ui-toggle-on`, `ui-toggle-off`, `wheel-detent`, `card-lift`, `card-drop`,
+`paper-tear`, and `iris-pop` are generated from pure ffmpeg expressions by
 `synthesize.sh` in this directory (no third-party samples involved) and are
 dedicated to the public domain under CC0. Rerun the script to regenerate.
 

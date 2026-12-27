@@ -33,3 +33,17 @@ $FF -y -f lavfi -i "aevalsrc='0.45*sin(2*PI*987.77*t)*exp(-8*t)*lt(t,0.09)+0.5*s
 $FF -y -f lavfi -i "aevalsrc='0.35*sin(2*PI*523.25*t)*exp(-4*t)+0.35*sin(2*PI*659.25*t)*exp(-4*max(0,t-0.08))*gte(t,0.08)+0.4*sin(2*PI*783.99*t)*exp(-3.5*max(0,t-0.16))*gte(t,0.16)':d=0.7" -af "alimiter=limit=0.9" "$OUT/success-chime.wav"
 # bass-drop: punchy pitch-dropping sub impact
 $FF -y -f lavfi -i "aevalsrc='0.9*sin(2*PI*(110-70*min(1,t/0.45))*t)*exp(-2.2*t)':d=1.1" -af "alimiter=limit=0.92" "$OUT/bass-drop.wav"
+# ui-toggle-on: crisp warm rising two-tone haptic pop for toggling a pill or switch on
+$FF -y -f lavfi -i "aevalsrc='0.45*sin(2*PI*520*t)*exp(-24*t)*lt(t,0.055)+0.5*sin(2*PI*780*(t-0.045))*exp(-18*max(0,t-0.045))*gte(t,0.045)':d=0.22:s=48000" -af "lowpass=f=4200,alimiter=limit=0.9" "$OUT/ui-toggle-on.wav"
+# ui-toggle-off: soft falling two-tone haptic pop for toggling a pill or switch off
+$FF -y -f lavfi -i "aevalsrc='0.45*sin(2*PI*700*t)*exp(-24*t)*lt(t,0.055)+0.5*sin(2*PI*440*(t-0.045))*exp(-18*max(0,t-0.045))*gte(t,0.045)':d=0.22:s=48000" -af "lowpass=f=3600,alimiter=limit=0.9" "$OUT/ui-toggle-off.wav"
+# wheel-detent: rapid soft haptic ratchet clicks for rolling pickers and counters
+$FF -y -f lavfi -i "aevalsrc='0.55*sin(2*PI*1250*mod(t,0.055))*exp(-95*mod(t,0.055))+0.25*sin(2*PI*2500*mod(t,0.055))*exp(-140*mod(t,0.055))':d=0.36:s=48000" -af "highpass=f=300,lowpass=f=4500,afade=t=out:st=0.28:d=0.08,alimiter=limit=0.9" "$OUT/wheel-detent.wav"
+# card-lift: subtle low-pass suction upward pitch sweep for lifting a card or long-press reveal
+$FF -y -f lavfi -i "aevalsrc='0.65*sin(2*PI*(160+620*t)*t)*exp(-14*t)*(1-exp(-180*t))':d=0.24:s=48000" -af "lowpass=f=1800,alimiter=limit=0.9" "$OUT/card-lift.wav"
+# card-drop: soft weighted haptic settle thud when a dragged card snaps into place
+$FF -y -f lavfi -i "aevalsrc='0.75*sin(2*PI*(210-480*min(t,0.12))*t)*exp(-18*t)*(1-exp(-260*t))':d=0.22:s=48000" -af "lowpass=f=1400,alimiter=limit=0.9" "$OUT/card-drop.wav"
+# paper-tear: crisp tactile paper rip for coupon tear-offs and card dismissals
+$FF -y -f lavfi -i "anoisesrc=color=white:duration=0.35:sample_rate=48000:seed=43" -af "highpass=f=1400,lowpass=f=6800,volume='(0.65+0.35*sin(2*PI*28*t))*if(lt(t,0.03),t/0.03,1)':eval=frame,afade=t=out:st=0.22:d=0.13,alimiter=limit=0.9" "$OUT/paper-tear.wav"
+# iris-pop: soft pitched liquid bubble pop for circular color-wipe scene transitions
+$FF -y -f lavfi -i "aevalsrc='0.6*sin(2*PI*(340+1250*t)*t)*exp(-14*t)*(1-exp(-220*t))':d=0.28:s=48000" -af "lowpass=f=3800,alimiter=limit=0.9" "$OUT/iris-pop.wav"

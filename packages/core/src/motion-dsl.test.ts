@@ -81,4 +81,21 @@ repeat n=4 cols=2 dx=80 dy=80 dt=0.05
     const b = createSeededRandom(42);
     expect([a(), a(), a()]).toEqual([b(), b(), b()]);
   });
+
+  it("parses tactile UI sfx kinds and semitone step option", () => {
+    const src = [
+      "canvas 1080x1920 fps=30 duration=3",
+      "sfx detent at=0.2 to=0.8 len=0.06 f=1200 step=0.5",
+      "sfx ladder at=1.0 to=1.7 len=0.25 f=660 step=2 gain=0.8",
+      "sfx tear at=2.0 len=0.3",
+      "sfx bubble at=2.5 f=380",
+    ].join("\n");
+    const res = parseMotionDsl(src);
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+
+    expect(res.scene.sfx.map((s) => s.kind)).toEqual(["detent", "ladder", "tear", "bubble"]);
+    expect(res.scene.sfx[0]?.step).toBe(0.5);
+    expect(res.scene.sfx[1]).toMatchObject({ kind: "ladder", freq: 660, step: 2, gain: 0.8 });
+  });
 });

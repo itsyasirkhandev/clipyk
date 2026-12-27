@@ -171,6 +171,69 @@
       "tags": ["meme"],
       "gain": 0.85,
       "durationSec": 1.1
+    },
+    {
+      "id": "ui-toggle-on",
+      "kind": "sound",
+      "file": "ui-toggle-on.mp3",
+      "whenToUse": "Toggling a filter pill, switch, checkbox, or UI focus state on.",
+      "tags": ["ui"],
+      "gain": 0.9,
+      "durationSec": 0.22
+    },
+    {
+      "id": "ui-toggle-off",
+      "kind": "sound",
+      "file": "ui-toggle-off.mp3",
+      "whenToUse": "Toggling a filter pill, switch, or UI option off.",
+      "tags": ["ui"],
+      "gain": 0.9,
+      "durationSec": 0.22
+    },
+    {
+      "id": "wheel-detent",
+      "kind": "sound",
+      "file": "wheel-detent.mp3",
+      "whenToUse": "Rolling a time picker, dial, counter, or number spinner into place.",
+      "tags": ["ui"],
+      "gain": 0.85,
+      "durationSec": 0.36
+    },
+    {
+      "id": "card-lift",
+      "kind": "sound",
+      "file": "card-lift.mp3",
+      "whenToUse": "Lifting a draggable card or revealing a press-and-hold context menu.",
+      "tags": ["ui"],
+      "gain": 0.9,
+      "durationSec": 0.24
+    },
+    {
+      "id": "card-drop",
+      "kind": "sound",
+      "file": "card-drop.mp3",
+      "whenToUse": "Dropping a reordered card or snapping a UI element into its final slot.",
+      "tags": ["ui"],
+      "gain": 0.9,
+      "durationSec": 0.22
+    },
+    {
+      "id": "paper-tear",
+      "kind": "sound",
+      "file": "paper-tear.mp3",
+      "whenToUse": "Tearing off a promo coupon, ripping a receipt, or dismissing a card.",
+      "tags": ["ui", "viral"],
+      "gain": 0.85,
+      "durationSec": 0.35
+    },
+    {
+      "id": "iris-pop",
+      "kind": "sound",
+      "file": "iris-pop.mp3",
+      "whenToUse": "Soft circular color-wipe or bubble transition between bright UI scenes.",
+      "tags": ["ui", "viral"],
+      "gain": 0.9,
+      "durationSec": 0.28
     }
   ]
 }
