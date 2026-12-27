@@ -1,5 +1,10 @@
 import { z } from "zod/v4";
 import {
+  buildCustomGraphicsSchemaDoc,
+  buildMotionSchemaDoc,
+  buildPatchSchemaDoc,
+} from "./schema-docs-extra";
+import {
   CAPTION_THEME_IDS,
   CaptionChoreographySchema,
   LayoutSchema,
@@ -445,6 +450,197 @@ function formatJsonSummary(doc: { topic: string; description: string }): string 
   ].join("\n");
 }
 
+interface CompactFieldLine {
+  readonly scope: string;
+  readonly field: string;
+  readonly type: string;
+  readonly required: boolean;
+  readonly description: string;
+}
+
+function flattenJsonSchemaFields(
+  scope: string,
+  schema: Record<string, unknown>,
+): CompactFieldLine[] {
+  const props = schema.properties as Record<string, Record<string, unknown>> | undefined;
+  if (!props || typeof props !== "object") return [];
+  const reqSet = new Set(Array.isArray(schema.required) ? (schema.required as string[]) : []);
+  const out: CompactFieldLine[] = [];
+  for (const [key, def] of Object.entries(props)) {
+    const rawType = Array.isArray(def.enum)
+      ? (def.enum as unknown[]).map((v) => JSON.stringify(v)).join(" | ")
+      : typeof def.type === "string"
+        ? def.type
+        : "object";
+    const desc = typeof def.description === "string" ? def.description : "";
+    out.push({
+      scope,
+      field: key,
+      type: rawType,
+      required: reqSet.has(key),
+      description: desc,
+    });
+  }
+  return out;
+}
+
+function formatComponentCompact(id: SceneComponentId, json: boolean): string {
+  const entry = componentEntry(id);
+  if (json) {
+    return JSON.stringify({ component: id, ...entry }, null, 2);
+  }
+  const fields = flattenJsonSchemaFields(id, entry.propsSchema);
+  const lines = [
+    `# clipyk schema: ${id}`,
+    `defaultLayout: ${entry.defaultLayout} | altLayouts: ${entry.altLayouts.join(", ") || "none"}`,
+    `whenToUse: ${entry.whenToUse}`,
+    "",
+    "Props (1 line per field):",
+    ...fields.map(
+      (f) =>
+        `  ${f.field}: ${f.type} (${f.required ? "required" : "optional"})${f.description ? ` — ${f.description}` : ""}`,
+    ),
+    "",
+    "defaultProps:",
+    JSON.stringify(entry.defaultProps, null, 2),
+  ];
+  return lines.join("\n");
+}
+
+interface SchemaMatchEntry {
+  readonly scope: string;
+  readonly match: string;
+}
+
+function matchesAllNeedles(haystack: string, needles: readonly string[]): boolean {
+  const lower = haystack.toLowerCase();
+  return needles.every((n) => lower.includes(n));
+}
+
+function formatSchemaFieldLine(f: CompactFieldLine): string {
+  const req = f.required ? "required" : "optional";
+  const desc = f.description ? ` — ${f.description}` : "";
+  return `${f.field}: ${f.type} (${req})${desc}`;
+}
+
+function collectSingleSceneMatches(
+  id: SceneComponentId,
+  needles: readonly string[],
+  out: SchemaMatchEntry[],
+): void {
+  const entry = componentEntry(id);
+  const header = `${id} (${entry.defaultLayout}): ${entry.whenToUse}`;
+  if (matchesAllNeedles(header, needles)) {
+    out.push({ scope: `scene:${id}`, match: header });
+  }
+  const lines = flattenJsonSchemaFields(id, entry.propsSchema).map(formatSchemaFieldLine);
+  collectListMatches(`scene:${id}`, `${id} `, lines, needles, out);
+}
+
+function collectSceneMatches(needles: readonly string[], out: SchemaMatchEntry[]): void {
+  for (const id of SceneComponentIdSchema.options) {
+    collectSingleSceneMatches(id, needles, out);
+  }
+}
+
+function collectListMatches(
+  scope: string,
+  prefix: string,
+  lines: readonly string[],
+  needles: readonly string[],
+  out: SchemaMatchEntry[],
+): void {
+  for (const line of lines) {
+    if (matchesAllNeedles(`${prefix}${line}`, needles)) {
+      out.push({ scope, match: line });
+    }
+  }
+}
+
+function shouldSearchScope(scopeTopic: string | undefined, targets: readonly string[]): boolean {
+  return !scopeTopic || scopeTopic === "all" || targets.includes(scopeTopic);
+}
+
+const FIND_SCOPES: ReadonlyArray<{
+  readonly targets: readonly string[];
+  readonly collect: (needles: readonly string[], out: SchemaMatchEntry[]) => void;
+}> = [
+  { targets: ["scenes"], collect: collectSceneMatches },
+  {
+    targets: ["patch"],
+    collect: (n, out) =>
+      collectListMatches(
+        "patch",
+        "",
+        buildPatchSchemaDoc().actionTypes.map((a) => `ve patch action: ${a}`),
+        n,
+        out,
+      ),
+  },
+  {
+    targets: ["motion", "motion-dsl"],
+    collect: (n, out) =>
+      collectListMatches(
+        "motion",
+        "motion ",
+        buildMotionSchemaDoc().elements.map((e) => `${e.kind}: ${e.fields}`),
+        n,
+        out,
+      ),
+  },
+  {
+    targets: ["custom-graphics"],
+    collect: (n, out) =>
+      collectListMatches(
+        "custom-graphics",
+        "custom-graphics ",
+        buildCustomGraphicsSchemaDoc().primitives.map(
+          (p) => `${p.name} (${p.module}) — ${p.usage}`,
+        ),
+        n,
+        out,
+      ),
+  },
+];
+
+function formatSchemaFindResult(
+  needles: readonly string[],
+  scopeTopic: string | undefined,
+  matches: readonly SchemaMatchEntry[],
+  json: boolean,
+): string {
+  if (json) {
+    return JSON.stringify(
+      { query: needles, scope: scopeTopic ?? "all", count: matches.length, matches },
+      null,
+      2,
+    );
+  }
+  if (matches.length === 0) {
+    return `No schema matches for: ${needles.join(" + ")}`;
+  }
+  const suffix = matches.length === 1 ? "" : "es";
+  return [
+    `# clipyk schema --find ${needles.join(" ")} (${matches.length} match${suffix})`,
+    ...matches.map((m) => `  [${m.scope}] ${m.match}`),
+  ].join("\n");
+}
+
+function runSchemaFind(
+  terms: readonly string[],
+  scopeTopic: string | undefined,
+  json: boolean,
+): string {
+  const needles = terms.map((t) => t.trim().toLowerCase()).filter(Boolean);
+  const matches: SchemaMatchEntry[] = [];
+  for (const scope of FIND_SCOPES) {
+    if (shouldSearchScope(scopeTopic, scope.targets)) {
+      scope.collect(needles, matches);
+    }
+  }
+  return formatSchemaFindResult(needles, scopeTopic, matches, json);
+}
+
 const SCHEMA_HANDLERS: Record<string, (json: boolean) => string> = {
   scenes: (json) => formatSchemaTopic(buildScenesSchemaDoc(), formatScenesSchemaText, json),
   "caption-choreography": (json) =>
@@ -470,14 +666,39 @@ const SCHEMA_HANDLERS: Record<string, (json: boolean) => string> = {
   cuts: (json) => formatSchemaTopic(buildCutsSchemaDoc(), formatJsonSummary, json),
   chapters: (json) => formatSchemaTopic(buildChaptersSchemaDoc(), formatJsonSummary, json),
   transcribe: (json) => formatSchemaTopic(buildTranscribeSchemaDoc(), formatJsonSummary, json),
+  patch: (json) => formatSchemaTopic(buildPatchSchemaDoc(), formatJsonSummary, json),
+  motion: (json) => formatSchemaTopic(buildMotionSchemaDoc(), formatJsonSummary, json),
+  "motion-dsl": (json) => formatSchemaTopic(buildMotionSchemaDoc(), formatJsonSummary, json),
+  "custom-graphics": (json) =>
+    formatSchemaTopic(buildCustomGraphicsSchemaDoc(), formatJsonSummary, json),
   all: (json) => formatSchemaTopic(buildAllSchemasDoc(), formatJsonSummary, json),
 };
 
-export function runSchemaCommand(topic: string, opts?: { json?: boolean }): void {
-  const handler = SCHEMA_HANDLERS[topic.trim().toLowerCase()];
+export function runSchemaCommand(
+  topic: string | undefined,
+  opts?: { json?: boolean; find?: readonly string[] },
+): void {
+  const normalized = (topic ?? "").trim().toLowerCase();
+  const findTerms = (opts?.find ?? []).filter((t) => t.trim().length > 0);
+  if (findTerms.length > 0) {
+    const scope = normalized === "scenes" && topic === "scenes" ? undefined : normalized;
+    process.stdout.write(`${runSchemaFind(findTerms, scope, opts?.json === true)}\n`);
+    return;
+  }
+
+  // Allow direct single-component lookup (e.g. `ve schema MetricChart`).
+  const matchedComponent = SceneComponentIdSchema.options.find(
+    (id) => id.toLowerCase() === normalized,
+  );
+  if (matchedComponent) {
+    process.stdout.write(`${formatComponentCompact(matchedComponent, opts?.json === true)}\n`);
+    return;
+  }
+
+  const handler = SCHEMA_HANDLERS[normalized];
   if (!handler) {
     throw new Error(
-      `Unknown schema topic "${topic}". Supported topics: scenes, caption-choreography, caption-themes, theme, sfx-plan, screen-plan, cuts, chapters, transcribe, all`,
+      `Unknown schema topic or component "${topic}". Supported topics: scenes, <ComponentName>, patch, motion, custom-graphics, caption-choreography, caption-themes, theme, sfx-plan, screen-plan, cuts, chapters, transcribe, all`,
     );
   }
   process.stdout.write(`${handler(opts?.json === true)}\n`);

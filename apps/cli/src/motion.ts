@@ -22,6 +22,15 @@ export interface MotionCheckResult {
   readonly errors?: readonly { readonly line: number; readonly message: string }[];
 }
 
+function parseSoloIds(raw: string | undefined): string[] | undefined {
+  if (!raw) return undefined;
+  const ids = raw
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return ids.length > 0 ? ids : undefined;
+}
+
 function defaultOutPath(specPath: string, suffix: string): string {
   const abs = resolve(specPath);
   const stem = basename(abs, extname(abs)) || "motion";
@@ -64,22 +73,42 @@ export async function runMotionStill(
   specPath: string,
   timeSec: number,
   outPath?: string,
+  opts: { solo?: string; checkerboard?: boolean } = {},
 ): Promise<string> {
   const scene = await loadMotionScene(specPath);
-  const target = outPath
-    ? resolve(outPath)
-    : defaultOutPath(specPath, `-${timeSec.toFixed(2)}s.png`);
-  await writeFile(target, rasterizeMotionPng(scene, timeSec));
+  const soloIds = parseSoloIds(opts.solo);
+  const suffix = soloIds
+    ? `-solo-${soloIds.join("-")}-${timeSec.toFixed(2)}s.png`
+    : `-${timeSec.toFixed(2)}s.png`;
+  const target = outPath ? resolve(outPath) : defaultOutPath(specPath, suffix);
+  await writeFile(
+    target,
+    rasterizeMotionPng(scene, timeSec, undefined, {
+      soloIds,
+      checkerboard: opts.checkerboard === true,
+    }),
+  );
   return target;
 }
 
 export async function runMotionSheet(
   specPath: string,
-  opts: { out?: string; frames?: number; cols?: number } = {},
+  opts: {
+    out?: string;
+    frames?: number;
+    cols?: number;
+    solo?: string;
+    checkerboard?: boolean;
+  } = {},
 ): Promise<string> {
   const scene = await loadMotionScene(specPath);
-  const target = opts.out ? resolve(opts.out) : defaultOutPath(specPath, "-sheet.png");
-  const png = renderMotionContactSheetPng(scene, opts.frames ?? 16, opts.cols ?? 4);
+  const soloIds = parseSoloIds(opts.solo);
+  const suffix = soloIds ? `-solo-${soloIds.join("-")}-sheet.png` : "-sheet.png";
+  const target = opts.out ? resolve(opts.out) : defaultOutPath(specPath, suffix);
+  const png = renderMotionContactSheetPng(scene, opts.frames ?? 16, opts.cols ?? 4, undefined, {
+    soloIds,
+    checkerboard: opts.checkerboard === true,
+  });
   await writeFile(target, png);
   return target;
 }
@@ -94,13 +123,17 @@ export async function runMotionSound(specPath: string, outPath?: string): Promis
 
 export async function runMotionRender(
   specPath: string,
-  opts: { out?: string; alpha?: boolean; sfx?: boolean } = {},
+  opts: { out?: string; alpha?: boolean; sfx?: boolean; solo?: string } = {},
 ): Promise<string> {
   const scene = await loadMotionScene(specPath);
-  const ext = opts.alpha ? ".mov" : ".mp4";
-  const target = opts.out ? resolve(opts.out) : defaultOutPath(specPath, ext);
+  const soloIds = parseSoloIds(opts.solo);
+  const useAlpha = opts.alpha === true || Boolean(soloIds);
+  const ext = useAlpha ? ".mov" : ".mp4";
+  const suffix = soloIds ? `-solo-${soloIds.join("-")}${ext}` : ext;
+  const target = opts.out ? resolve(opts.out) : defaultOutPath(specPath, suffix);
   return renderMotionVideo(scene, target, {
-    alpha: opts.alpha,
-    includeSfx: opts.sfx ?? true,
+    alpha: useAlpha,
+    includeSfx: soloIds ? false : (opts.sfx ?? true),
+    soloIds,
   });
 }

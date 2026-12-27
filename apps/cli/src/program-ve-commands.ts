@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { join, resolve } from "node:path";
 import type { Command } from "commander";
 import { z } from "zod/v4";
 import { AudioEnhancePresetSchema } from "@clipyk/core";
@@ -17,6 +19,10 @@ import { fetchIconifySvg, searchIconify } from "./iconify";
 import { runFeedbackCommand } from "./edit-routes-feedback";
 import { resolveWorkdirArgument } from "./program-helpers";
 import { runSchemaCommand } from "./schema-cmd";
+import { runPatchCommand } from "./patch-cmd";
+import { runPackCommand, runUnpackCommand } from "./pack-cmd";
+import { runSignalsCommand } from "./signals-cmd";
+import { runTrackCommand } from "./track-cmd";
 import { runBeatsCommand } from "./beats";
 import { runOtioExportCommand } from "./otio";
 import { runQaCommand } from "./qa";
@@ -26,6 +32,19 @@ import { runSyncCommand } from "./sync";
 import { runTtsCommand } from "./tts";
 import { registerStudioCommands } from "./studio-commands";
 import { runSkillsCommand } from "./skills";
+
+async function resolveEditableWorkdir(workdir: string, cmdName: string): Promise<string> {
+  const abs = resolve(workdir);
+  if (
+    existsSync(join(abs, "scenes.json")) ||
+    existsSync(join(abs, "production.json")) ||
+    existsSync(join(abs, "overrides.json")) ||
+    existsSync(join(abs, "render-props.json"))
+  ) {
+    return abs;
+  }
+  return resolveWorkdirArgument(workdir, cmdName);
+}
 
 export function registerVeCommands(program: Command): void {
   program
@@ -100,12 +119,18 @@ export function registerVeCommands(program: Command): void {
     .description("print machine-readable JSON schemas and component limits for agent authoring")
     .argument(
       "[topic]",
-      "schema topic: scenes | caption-choreography | caption-themes | theme | sfx-plan | screen-plan | cuts | chapters | transcribe | all",
+      "schema topic or component name: scenes | <ComponentName> | patch | motion | custom-graphics | caption-choreography | caption-themes | theme | sfx-plan | screen-plan | cuts | chapters | transcribe | all",
       "scenes",
+    )
+    .option(
+      "--find <term>",
+      "filter schema fields/actions/primitives by keyword (repeatable)",
+      (val: string, prev: string[]) => [...prev, val],
+      [] as string[],
     )
     .option("--json", "output raw JSON schema document", false)
     .action((topic: string, opts) => {
-      runSchemaCommand(topic, { json: opts.json === true });
+      runSchemaCommand(topic, { json: opts.json === true, find: opts.find });
     });
 
   program
@@ -212,8 +237,13 @@ export function registerVeCommands(program: Command): void {
     .argument("<file>", "path to .motion file")
     .argument("<time>", "timestamp in seconds", parseFloat)
     .option("-o, --out <path>", "output PNG path")
+    .option("--solo <ids>", "isolate comma-separated element id(s) on transparent canvas")
+    .option("--checkerboard", "draw alpha checkerboard behind transparent/solo preview", false)
     .action(async (file: string, time: number, opts) => {
-      const out = await runMotionStill(file, time, opts.out);
+      const out = await runMotionStill(file, time, opts.out, {
+        solo: opts.solo,
+        checkerboard: opts.checkerboard === true,
+      });
       console.log(`✓ motion still → ${out}`);
     });
 
@@ -229,11 +259,15 @@ export function registerVeCommands(program: Command): void {
       16,
     )
     .option("--cols <n>", "grid columns (default: 4)", (v: string) => Number.parseInt(v, 10), 4)
+    .option("--solo <ids>", "isolate comma-separated element id(s) on transparent canvas")
+    .option("--checkerboard", "draw alpha checkerboard behind transparent/solo tiles", false)
     .action(async (file: string, opts) => {
       const out = await runMotionSheet(file, {
         out: opts.out,
         frames: opts.frames,
         cols: opts.cols,
+        solo: opts.solo,
+        checkerboard: opts.checkerboard === true,
       });
       console.log(`✓ motion sheet → ${out}`);
     });
@@ -254,12 +288,17 @@ export function registerVeCommands(program: Command): void {
     .argument("<file>", "path to .motion file")
     .option("-o, --out <path>", "output video path")
     .option("--alpha", "render transparent ProRes 4444 .mov for overlay compositing", false)
+    .option(
+      "--solo <ids>",
+      "isolate comma-separated element id(s) into transparent ProRes 4444 .mov",
+    )
     .option("--no-sfx", "skip synthesizing and muxing sfx cues")
     .action(async (file: string, opts) => {
       const out = await runMotionRender(file, {
         out: opts.out,
         alpha: opts.alpha === true,
         sfx: opts.sfx !== false,
+        solo: opts.solo,
       });
       console.log(`✓ motion rendered → ${out}`);
     });
@@ -464,6 +503,112 @@ export function registerVeCommands(program: Command): void {
         provider,
         voice: opts.voice,
         model: opts.model,
+        json: opts.json === true,
+      });
+    });
+
+  program
+    .command("patch")
+    .description(
+      "atomically apply typed JSON action patches to a workdir with semantic authoring warnings",
+    )
+    .argument("[workdir]", "project workdir path", ".")
+    .requiredOption("--actions <file>", "path to JSON array of PatchAction objects")
+    .option("--dry-run", "validate and report changes/warnings without writing files", false)
+    .option("--json", "print JSON result to stdout", false)
+    .action(async (workdir: string, opts) => {
+      const resolved = await resolveEditableWorkdir(workdir, "patch");
+      await runPatchCommand(resolved, {
+        actionsPath: opts.actions,
+        dryRun: opts.dryRun === true,
+        json: opts.json === true,
+      });
+    });
+
+  program
+    .command("pack")
+    .description(
+      "bundle a workdir into a self-contained portable .clipyk ZIP archive with asset pruning",
+    )
+    .argument("[workdir]", "project workdir path", ".")
+    .option("-o, --out <path>", "output .clipyk archive path")
+    .option("--no-prune", "include unreferenced/temporary files instead of pruning")
+    .option("--include-video", "embed referenced video files inside the bundle", false)
+    .option("--dry-run", "inspect what would be packed and pruned without writing", false)
+    .option("--json", "print JSON result to stdout", false)
+    .action(async (workdir: string, opts) => {
+      const resolved = await resolveEditableWorkdir(workdir, "pack");
+      await runPackCommand(resolved, {
+        out: opts.out,
+        prune: opts.prune !== false,
+        includeVideo: opts.includeVideo === true,
+        dryRun: opts.dryRun === true,
+        json: opts.json === true,
+      });
+    });
+
+  program
+    .command("unpack")
+    .description("extract and SHA-256 verify a portable .clipyk project bundle")
+    .argument("<bundle>", "path to .clipyk bundle")
+    .option("-o, --out <dir>", "destination directory")
+    .option("--json", "print JSON result to stdout", false)
+    .action(async (bundle: string, opts) => {
+      await runUnpackCommand(bundle, {
+        out: opts.out,
+        json: opts.json === true,
+      });
+    });
+
+  program
+    .command("signals")
+    .description(
+      "extract per-frame reactive mediaLuminance, mediaColor, audioGain, and adaptive scrim contrast",
+    )
+    .argument("<input>", "input video file")
+    .option("--fps <n>", "sampling frame rate (default: 15)", parseFloat)
+    .option("--region <x,y,w,h>", "normalized 0..1 region to sample (e.g. 0.1,0.75,0.8,0.2)")
+    .option("-o, --out <path>", "write JSON report to file")
+    .option("--json", "print JSON report to stdout", false)
+    .action(async (input: string, opts) => {
+      await runSignalsCommand(input, {
+        fps: opts.fps,
+        region: opts.region,
+        out: opts.out,
+        json: opts.json === true,
+      });
+    });
+
+  program
+    .command("track")
+    .description("track one or more 2D points across video frames with subpixel NCC matching")
+    .argument("<video>", "input video file")
+    .option(
+      "--point <x,y>",
+      "pixel coordinates to track (repeatable for rigid motion estimation)",
+      (val: string, prev: string[]) => [...prev, val],
+      [] as string[],
+    )
+    .option("--at <sec>", "anchor timestamp in seconds (default: 0)", parseFloat)
+    .option("--fps <n>", "tracking sample rate in fps", parseFloat)
+    .option("--patch-radius <px>", "patch half-size in pixels (default: 12)", (v: string) =>
+      Number.parseInt(v, 10),
+    )
+    .option("--search-radius <px>", "search window radius in pixels (default: 20)", (v: string) =>
+      Number.parseInt(v, 10),
+    )
+    .option("--smooth-ms <ms>", "temporal smoothing window in milliseconds", parseFloat)
+    .option("-o, --out <path>", "write tracked keyframes JSON to file")
+    .option("--json", "print JSON result to stdout", false)
+    .action(async (video: string, opts) => {
+      await runTrackCommand(video, {
+        points: opts.point,
+        atSec: opts.at,
+        fps: opts.fps,
+        patchRadius: opts.patchRadius,
+        searchRadius: opts.searchRadius,
+        smoothMs: opts.smoothMs,
+        out: opts.out,
         json: opts.json === true,
       });
     });

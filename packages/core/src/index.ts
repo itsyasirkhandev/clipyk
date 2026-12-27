@@ -92,3 +92,5 @@ export * from "./beat-sync";
 export * from "./studio-schema";
 export * from "./studio-taste";
 export * from "./studio-store";
+export * from "./patch-actions";
+export * from "./project-bundle";

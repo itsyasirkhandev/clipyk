@@ -121,6 +121,11 @@ Before delivering any rendered video, always run a **render -> extract -> inspec
 - **Color & icon hygiene**: At least 80% matte neutral charcoal/slate with <= 1 hero accent active at a time; opaque 3-face matte 2.5D/3D solids; crisp square brand SVGs with explicit light fills; zero em dashes and zero purple-neon gradients.
 - **Motion & audio lock**: Zero linear easing, staggered entrances, deliberate stillness holds, visual beats locked to speech, and final audio normalized to `-14 LUFS` (`<= -1 dBTP`).
 
+### 2-Pass Visual QA & Layer-Solo Inspection Rubric
+
+1. **Pass 1 (Full Composite):** Inspect 5–8 keyframes across the timeline (or `ve motion sheet`) to verify obsidian-and-cobalt contrast, active-element focus vs. muted baseline dimming, zero text overlap, and clear speaker safe zones. When compositing over live footage, run `ve signals <video> --region x,y,w,h --json` to pick an adaptive scrim opacity.
+2. **Pass 2 (Layer Solo):** For `.motion` overlays with layered cards, callouts, or badges, assign `id=<name>` attributes and inspect isolated elements with `ve motion still|sheet <file.motion> --solo <id,...> --checkerboard` to verify crisp alpha edges, typography baselines, and icon alignment before final render.
+
 ## Gotchas
 
 - Always reset `ctx.lineWidth = 1` and `ctx.setLineDash([])` after drawing thick strokes or dashed guides so subsequent hairlines never inherit them.

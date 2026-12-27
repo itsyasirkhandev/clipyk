@@ -75,6 +75,7 @@ export interface MotionTrack extends BaseMotionTrack {
 }
 
 export interface MotionElement {
+  id?: string;
   kind: MotionElementKind;
   line: number;
   text?: string;
@@ -378,6 +379,11 @@ function parseTrackLine(
 
 const ELEMENT_META_SETTERS: Readonly<Record<string, (el: MotionElement, val: string) => boolean>> =
   {
+    id: (el, val) => {
+      if (!val) return false;
+      el.id = val;
+      return true;
+    },
     fill: (el, val) => {
       el.fill = val;
       return true;

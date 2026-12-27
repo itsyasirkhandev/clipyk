@@ -67,6 +67,7 @@ export {
   drawMotionFrame,
   rasterizeMotionPng,
   renderMotionContactSheetPng,
+  filterMotionSceneSolo,
   renderMotionVideo,
   type RenderMotionOptions,
 } from "./motion-canvas";
@@ -296,3 +297,26 @@ export {
 } from "./animation-inspector";
 
 export { createCanvas, type SKRSContext2D } from "@napi-rs/canvas";
+export {
+  computeFrameLuminance,
+  extractMediaSignals,
+  sampleAudioEnvelope,
+  suggestAdaptiveScrim,
+  type AdaptiveScrimRecommendation,
+  type FrameLuminanceSample,
+  type MediaSignalsReport,
+  type NormalizedRegion,
+  type ReactiveFrameSignal,
+} from "./reactive-signals";
+export {
+  estimateRigidMotion2D,
+  matchPatchInFrame,
+  trackPointsInGrayFrames,
+  trackPointsInVideo,
+  type RigidMotion2D,
+  type TrackFrameSample,
+  type TrackPoint2D,
+  type TrackVideoOptions,
+  type TrackVideoResult,
+  type TrackedPointSample,
+} from "./point-tracker";

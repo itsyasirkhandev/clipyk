@@ -1612,6 +1612,26 @@ clipyk produce raw.mp4 --produce --review</code></pre>
               </p>
             </div>
             <div class="feature-item">
+              <h3>Atomic patches, targeted schemas, and portable .clipyk bundles</h3>
+              <p>
+                Apply typed JSON edits atomically with <code>ve patch</code> (returning a compact
+                diff plus semantic overlap, bounds, and SFX warnings), look up single components or
+                search fields with <code>ve schema MetricChart --find</code> and
+                <code>ve schema custom-graphics</code>, and package pruned, SHA-256-verified project
+                archives with <code>ve pack</code> and <code>ve unpack</code>.
+              </p>
+            </div>
+            <div class="feature-item">
+              <h3>Reactive media signals, 2D point tracking, and solo-layer QA</h3>
+              <p>
+                Extract per-frame Rec.709 <code>mediaLuminance</code>, smooth
+                <code>audioGain</code> envelopes, and adaptive scrim contrast recommendations with
+                <code>ve signals</code>, track 2D points and rigid motion with
+                <code>ve track</code>, and isolate named <code>.motion</code> layers on an alpha
+                checkerboard with <code>ve motion still|sheet --solo --checkerboard</code>.
+              </p>
+            </div>
+            <div class="feature-item">
               <h3>Local or remote Whisper transcription</h3>
               <p>
                 Default transcription runs locally via
@@ -2047,11 +2067,42 @@ clipyk analyze input.mp4 --format premiere-project</code></pre>
                   </td>
                 </tr>
                 <tr>
-                  <td>ve schema &lt;topic&gt; --json</td>
+                  <td>ve schema &lt;topic|Component&gt; [--find &lt;term&gt;]</td>
                   <td>
-                    Print exact JSON schemas for <code>scenes</code>,
+                    Single-component lookup (<code>MetricChart</code>), repeatable
+                    <code>--find</code> 1-line field search, and <code>patch</code>,
+                    <code>motion</code>, <code>custom-graphics</code>, <code>scenes</code>,
                     <code>caption-choreography</code>, <code>sfx-plan</code>, and
-                    <code>screen-plan</code>.
+                    <code>screen-plan</code> schemas.
+                  </td>
+                </tr>
+                <tr>
+                  <td>ve patch &lt;workdir&gt; --actions &lt;file.json&gt;</td>
+                  <td>
+                    Apply atomic typed JSON action batches to scenes, overrides, SFX, and screen
+                    focus with compact diffs and semantic warnings.
+                  </td>
+                </tr>
+                <tr>
+                  <td>ve signals &lt;media&gt; [--region x,y,w,h]</td>
+                  <td>
+                    Sample per-frame <code>mediaLuminance</code>, average RGB, smooth
+                    <code>audioGain</code> envelope, and adaptive scrim recommendations.
+                  </td>
+                </tr>
+                <tr>
+                  <td>ve track &lt;video&gt; --point x,y</td>
+                  <td>
+                    Pure-TypeScript subpixel NCC 2D point tracker with rigid transform estimation
+                    (<code>dx</code>, <code>dy</code>, <code>scale</code>, <code>rotationDeg</code>)
+                    for 2+ points.
+                  </td>
+                </tr>
+                <tr>
+                  <td>ve pack / ve unpack</td>
+                  <td>
+                    Bundle a pruned workdir into a portable SHA-256-verified <code>.clipyk</code>
+                    archive and safely unpack it anywhere.
                   </td>
                 </tr>
                 <tr>
@@ -2066,7 +2117,9 @@ clipyk analyze input.mp4 --format premiere-project</code></pre>
                   <td>
                     Validate <code>.motion</code> files, render preview stills/contact sheets,
                     synthesize 48 kHz WAV SFX, or render MP4 / transparent ProRes 4444
-                    (<code>--alpha</code>).
+                    (<code>--alpha</code>), or isolate named layers on an alpha checkerboard (<code
+                      >--solo &lt;id&gt; --checkerboard</code
+                    >).
                   </td>
                 </tr>
                 <tr>

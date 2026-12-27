@@ -100,7 +100,25 @@ await encodeFramesWithFfmpeg(
   Use `alpha: true` on `encodeFramesWithFfmpeg` (lossless QuickTime RLE `argb`) or `renderMotionVideo(..., { alpha: true })` (ProRes 4444 `yuva444p10le` with `-qscale:v 9 -alpha_bits 8 -mbs_per_slice 8 -vendor apl0`, 69+ dB PSNR and ~5× faster than default `prores_ks`). For custom FFmpeg alpha compositing, use `-filter_complex "[0:v][1:v]overlay=0:0:shortest=1"`.
 - Use `fps = 30` (or `60` for fast kinetic typography) and ensure `width` and `height` are even integers for `yuv420p`.
 
-### 6. Visually Verify and Run Repo Checks
+### 6. 2-Pass Visual QA, Layer-Solo Inspection & Repo Checks
+
+Before handing off any custom graphic or `.motion` overlay, run a structured **2-pass Visual QA** loop:
+
+- **Pass 1 — Full-Frame Composition & Timing (`ve motion sheet` / keyframe PNGs)**:
+  - Render the full clip and extract 4–6 keyframes (0%, 20%, 40%, 60%, 80%, 100%) using `ffmpeg -ss <t> -i out.mp4 -frames:v 1 frame.png` (or `ve motion sheet <file.motion> --frames 8`).
+  - Verify hierarchy, speaker PiP safe zones, count-up final values, contrast (check background luminance via `ve signals <video> --region x,y,w,h --json` when compositing over footage), and zero clipped or overlapping labels.
+- **Pass 2 — Layer-Solo Inspection (`--solo` + `--checkerboard`)**:
+  - Give key `.motion` elements explicit `id=<name>` attributes and inspect complex or overlapping layers in isolation on an alpha checkerboard:
+    ```sh
+    ve motion still overlay.motion 1.5 --solo hero,badge --checkerboard -o solo.png
+    ve motion sheet overlay.motion --solo hero --checkerboard --frames 8 -o solo-sheet.png
+    ```
+  - Verify clean alpha edges, padding, stroke weights, and alignment without background clutter hiding artifacts.
+- **Schema & Tracking Helpers**:
+  - Run `ve schema custom-graphics` or `ve schema --find <term>` to quickly look up `@clipyk/renderer` primitives without scanning source files.
+  - Use `ve track <video> --point x,y --json` when anchoring a custom callout or badge to a moving subject in footage.
+
+### 6b. Verification Checklist & Repo Checks
 
 1. Render the full clip and extract 4–6 keyframes (0%, 20%, 40%, 60%, 80%, 100%) using `ffmpeg -ss <t> -i out.mp4 -frames:v 1 frame.png`.
 2. Inspect the extracted PNGs directly to verify:
