@@ -1,6 +1,6 @@
 ---
 name: video-graphics-and-editing-taste
-description: World-class AI video graphics and editing taste: one-idea-per-screen cognitive-load discipline, speaker placement modes, color tokens, typography, Apple/Disney physical motion craft, editorial J/L-cut pacing, broadcast -14 LUFS sound design, and pre-delivery QA rules without fixed templates. Use when designing bespoke motion graphics, explainers, product launches, or edited videos from scratch.
+description: "World-class AI video graphics and editing taste: one-idea-per-screen cognitive-load discipline, speaker placement modes, color tokens, typography, Apple/Disney physical motion craft, editorial J/L-cut pacing, broadcast -14 LUFS sound design, and pre-delivery QA rules without fixed templates. Use when designing bespoke motion graphics, explainers, product launches, or edited videos from scratch."
 ---
 
 # Video Graphics & Editing Taste
