@@ -113,7 +113,60 @@ describe("schema-cmd", () => {
 
   it("throws on unsupported schema topics", () => {
     expect(() => runSchemaCommand("unknown")).toThrow(
-      /Supported topics: scenes, caption-choreography, caption-themes, theme, sfx-plan, screen-plan/,
+      /Supported topics: scenes, <ComponentName>, patch, motion, custom-graphics, caption-choreography, caption-themes, theme, sfx-plan, screen-plan/,
     );
+  });
+
+  it("supports single-component lookup, new topics (patch, motion, custom-graphics), and --find", () => {
+    const capture = (topic: string | undefined, opts?: { json?: boolean; find?: string[] }) => {
+      let written = "";
+      const spy = vi.spyOn(process.stdout, "write").mockImplementation((chunk) => {
+        written += String(chunk);
+        return true;
+      });
+      try {
+        runSchemaCommand(topic, opts);
+        return written;
+      } finally {
+        spy.mockRestore();
+      }
+    };
+
+    const compText = capture("MetricChart");
+    expect(compText).toContain("# clipyk schema: MetricChart");
+    expect(compText).toContain("Props (1 line per field):");
+
+    const compJson = JSON.parse(capture("MetricChart", { json: true })) as {
+      component: string;
+      defaultLayout: string;
+    };
+    expect(compJson.defaultLayout).toBeTruthy();
+    expect(compJson.component).toBe("MetricChart");
+
+    const patchJson = JSON.parse(capture("patch", { json: true })) as {
+      topic: string;
+      actionTypes: string[];
+    };
+    expect(patchJson.topic).toBe("patch");
+    expect(patchJson.actionTypes).toContain("addScene");
+
+    const motionJson = JSON.parse(capture("motion", { json: true })) as {
+      topic: string;
+      elements: unknown[];
+    };
+    expect(motionJson.topic).toBe("motion");
+    expect(motionJson.elements.length).toBeGreaterThan(0);
+
+    const customJson = JSON.parse(capture("custom-graphics", { json: true })) as {
+      topic: string;
+      primitives: unknown[];
+    };
+    expect(customJson.topic).toBe("custom-graphics");
+    expect(customJson.primitives.length).toBeGreaterThan(0);
+
+    const findJson = JSON.parse(capture(undefined, { json: true, find: ["spring"] })) as {
+      count: number;
+    };
+    expect(findJson.count).toBeGreaterThan(0);
   });
 });

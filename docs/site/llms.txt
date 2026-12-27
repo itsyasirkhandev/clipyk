@@ -154,3 +154,12 @@ Only if modifying clipyk itself: requires Bun `>= 1.5`. Run `bun run test`, `bun
 - Layouts (11): full-bleed, video-top, pip-bubble, graphic-only, blurred-behind, lower-third, split-left, split-right, graphic-top (full-bleed top 56% graphic + bottom 44% speaker + seam captions), speaker-card (dark canvas + top graphic + rounded bottom speaker card), behind-speaker (local RVM ONNX person cutout over full-screen graphics).
 - Components (26): includes SocialPostCard, BrowserDocCard, RadialGauge, PodiumCompare, IdeWalkthrough, LinkedVideoCard, KineticHeadline, FeatureMatrix, and grouped multi-series MetricChart.
 - Always run `clipyk schema all --json` to read exact prop schemas; CLI `--accent` / `--accent2` override cached `overrides.json`.
+
+## Agent ergonomics, reactive signals, tracking & portable bundles
+
+- `ve schema <ComponentName>` / `ve schema --find <term>` / `ve schema patch|motion|custom-graphics` — compact single-component lookup, repeatable 1-line field search, and custom-graphics renderer reference.
+- `ve patch <workdir> --actions <file.json> [--dry-run] [--json]` — apply typed JSON edits (`addScene`, `updateScene`, `removeScene`, `setTheme`, `setCaptionTheme`, `addSfx`, `removeSfx`, `addScreenFocus`, `removeScreenFocus`) atomically with compact diffs and semantic warnings.
+- `ve signals <media> [--fps 5] [--region x,y,w,h] [--json]` — extract per-frame Rec.709 `mediaLuminance`, average RGB, smooth `audioGain` envelope, and adaptive scrim recommendations.
+- `ve track <video> --point x,y [--point x2,y2] [--fps 10] [--smooth-ms 120] [--json]` — pure-TypeScript subpixel NCC 2D point tracker with rigid transform estimation (`dx`, `dy`, `scale`, `rotationDeg`, `fitError`) for 2+ points.
+- `ve pack <workdir> [-o out.clipyk] [--include-video] [--no-prune] [--dry-run]` / `ve unpack <bundle.clipyk> [-o dir]` — portable pruned PKZIP project bundles with SHA-256 manifest verification and zip-slip protection.
+- `ve motion still|sheet|render <file.motion> --solo <id,...> --checkerboard` — isolate named `.motion` elements (`id=<name>`) on an alpha checkerboard for 2-pass visual QA.

@@ -142,6 +142,7 @@ Not sure which flags to pick? Run bare `clipyk` (or `clipyk <video-or-folder>`) 
 
 ## Core capabilities
 
+- **AI-agent ergonomics (`ve patch`, `ve schema --find`, `ve signals`, `ve track`, `ve pack`):** apply atomic JSON workdir patches with semantic warnings, query single components or search schema fields with `--find` (plus `custom-graphics` and `motion` topics), extract reactive `mediaLuminance` & `audioGain` signals, run pure-TS 2D NCC point tracking, inspect solo `.motion` layers on checkerboard alpha (`--solo --checkerboard`), and share pruned SHA-256-verified `.clipyk` project bundles.
 - **Published npm packages (`@clipyk-cli/*`):** install `@clipyk-cli/core`, `@clipyk-cli/renderer`, and `@clipyk-cli/scenes` directly from npm (workspace packages in this repo use `@clipyk/*`).
 - **Browserless native renderer (`@clipyk-cli/renderer`):** compose custom scenes with `takumi-js` (Rust JSX/Tailwind with Twemoji), `@napi-rs/canvas`, `@chenglou/pretext` inline kinetic typography, spring physics and 2D camera orchestration, mesh gradients, audio intelligence, `@napi-rs/webcodecs` MP4 encoding, parallel workers, and FFmpeg post-processing (bloom, LUTs, grain, vignette, chromatic aberration).
 - **18 Zod-typed scene components** ([`packages/core/src/scene-registry.ts`](./packages/core/src/scene-registry.ts)): `TitleCard`, `StatCard`, `RuleCard`, `StrikethroughReveal`, `BulletList`, `CodeCard`, `TerminalMock`, `KeyShortcut`, `TechBadge`, `ChatMock`, `IsometricDiagram`, `FlowDiagram`, `MetricChart`, `SplitCompare`, `ValidationChecklist`, `UploadProgress`, `ScreenshotFrame`, and `AnnotationSpotlight`. Every component validates its props before rendering and fits inside platform-safe bounds.
@@ -171,7 +172,9 @@ Full flag tables live in [`docs/cli-commands.md`](./docs/cli-commands.md).
 | `ve sync` / `ve audio`                                         | GCC-PHAT external audio sync and deterministic speech mastering (`clean` / `studio`).                                                                                                    |
 | `ve diagram <spec.json>`                                       | Render a dark-mode animated 3D isometric technical diagram MP4 and preview PNG.                                                                                                          |
 | `ve motion check\|still\|sheet\|sound\|render`                 | Declarative `.motion` DSL validator, contact sheet generator, procedural WAV SFX synthesizer, and MP4 / transparent ProRes 4444 renderer.                                                |
-| `ve schema` / `ve iconify` / `ve screen-audit` / `ve feedback` | Deterministic `--no-llm` agent workflow commands (JSON schemas, Iconify SVG fetch, screen-focus verification, and editor feedback resolution).                                           |
+| `ve patch` / `ve pack` / `ve unpack`                           | Atomic typed JSON workdir edits with semantic warnings (`patch`), and portable pruned `.clipyk` project bundles with SHA-256 verification (`pack` / `unpack`).                           |
+| `ve signals` / `ve track`                                      | Reactive per-frame `mediaLuminance` + `audioGain` + adaptive scrims (`signals`), and pure-TS subpixel NCC 2D point tracking with rigid transform estimation (`track`).                   |
+| `ve schema` / `ve iconify` / `ve screen-audit` / `ve feedback` | Targeted schema lookup (`ve schema MetricChart`, `--find`, `custom-graphics`), Iconify SVG fetch, screen-focus verification, and editor feedback resolution.                             |
 
 ## Configuration and telemetry
 

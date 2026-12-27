@@ -93,3 +93,8 @@ Before delivering any rendered video, extract 4 to 8 keyframes across all scenes
 - Keep `width` and `height` even integers for `libx264` `yuv420p` compatibility, and add `-movflags +faststart` for instant web/social playback.
 - Dim inactive 3D solid surfaces by mixing face RGB colors toward the `#0A0C10` canvas ground instead of lowering `ctx.globalAlpha`, so inner edges never bleed through semi-transparently.
 - When injecting an explicit `fill` attribute into SVGs that omit one, capture optional self-closing endings (`(\s*\/?)>`) so XML parsers do not fail.
+
+## 2-Pass Visual QA & Layer-Solo Inspection Rubric
+
+1. **Pass 1 (Full Composite):** Inspect 4–6 keyframes across the timeline (or `ve motion sheet`) to verify obsidian-and-cobalt contrast, active-element focus vs. muted baseline dimming, zero text overlap, and clear speaker safe zones. When compositing over live footage, run `ve signals <video> --region x,y,w,h --json` to pick an adaptive scrim opacity.
+2. **Pass 2 (Layer Solo):** For `.motion` overlays with layered cards, callouts, or badges, assign `id=<name>` attributes and inspect isolated elements with `ve motion still|sheet <file.motion> --solo <id,...> --checkerboard` to verify crisp alpha edges, typography baselines, and icon alignment before final render.

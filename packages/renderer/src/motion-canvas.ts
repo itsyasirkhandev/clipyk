@@ -23,6 +23,7 @@ export interface RenderMotionOptions {
   preset?: string;
   crf?: number;
   theme?: Theme;
+  soloIds?: readonly string[];
 }
 
 interface DrawState {
@@ -348,6 +349,68 @@ function drawElement(
   ctx.restore();
 }
 
+function collectMotionElementIds(elements: readonly MotionElement[], out: string[] = []): string[] {
+  for (const el of elements) {
+    if (el.id) out.push(el.id);
+    if (el.children.length > 0) collectMotionElementIds(el.children, out);
+  }
+  return out;
+}
+
+function filterElementsByIds(
+  elements: readonly MotionElement[],
+  wanted: ReadonlySet<string>,
+): MotionElement[] {
+  const result: MotionElement[] = [];
+  for (const el of elements) {
+    if (el.id && wanted.has(el.id)) {
+      result.push(el);
+      continue;
+    }
+    if (el.children.length > 0) {
+      const matchedChildren = filterElementsByIds(el.children, wanted);
+      if (matchedChildren.length > 0) {
+        result.push({ ...el, children: matchedChildren });
+      }
+    }
+  }
+  return result;
+}
+
+/**
+ * Isolate one or more named `.motion` elements for solo layer inspection or alpha export.
+ * Throws with a list of available element IDs when any requested ID is missing.
+ */
+export function filterMotionSceneSolo(scene: MotionScene, soloIds: readonly string[]): MotionScene {
+  const cleanIds = soloIds.map((id) => id.trim()).filter(Boolean);
+  if (cleanIds.length === 0) return scene;
+  const available = new Set(collectMotionElementIds(scene.elements));
+  const missing = cleanIds.filter((id) => !available.has(id));
+  if (missing.length > 0) {
+    const availList = [...available].toSorted().join(", ") || "(none — add id=<name> to elements)";
+    throw new Error(
+      `Unknown --solo element id(s): ${missing.join(", ")}. Available ids: ${availList}`,
+    );
+  }
+  const wanted = new Set(cleanIds);
+  return {
+    ...scene,
+    header: { ...scene.header, bg: "transparent" },
+    elements: filterElementsByIds(scene.elements, wanted),
+    sfx: [],
+  };
+}
+
+function drawAlphaCheckerboard(ctx: SKRSContext2D, width: number, height: number, cell = 16): void {
+  for (let y = 0; y < height; y += cell) {
+    for (let x = 0; x < width; x += cell) {
+      const dark = ((Math.floor(x / cell) + Math.floor(y / cell)) & 1) === 0;
+      ctx.fillStyle = dark ? "#1c2028" : "#2a303c";
+      ctx.fillRect(x, y, cell, cell);
+    }
+  }
+}
+
 export function drawMotionFrame(
   ctx: SKRSContext2D,
   scene: MotionScene,
@@ -369,10 +432,27 @@ export function rasterizeMotionPng(
   scene: MotionScene,
   timeSec: number,
   theme: Theme = defaultTheme,
+  opts: { soloIds?: readonly string[]; checkerboard?: boolean } = {},
 ): Buffer {
   ensureCanvasFonts();
-  const canvas = createCanvas(scene.header.width, scene.header.height);
-  drawMotionFrame(canvas.getContext("2d"), scene, timeSec, theme);
+  const effectiveScene = opts.soloIds?.length ? filterMotionSceneSolo(scene, opts.soloIds) : scene;
+  const canvas = createCanvas(effectiveScene.header.width, effectiveScene.header.height);
+  const ctx = canvas.getContext("2d");
+  if (opts.checkerboard) {
+    drawAlphaCheckerboard(ctx, effectiveScene.header.width, effectiveScene.header.height);
+    for (const el of effectiveScene.elements) {
+      drawElement(
+        ctx,
+        el,
+        timeSec,
+        effectiveScene.header.width,
+        effectiveScene.header.height,
+        theme,
+      );
+    }
+  } else {
+    drawMotionFrame(ctx, effectiveScene, timeSec, theme);
+  }
   return canvas.toBuffer("image/png");
 }
 
@@ -381,8 +461,11 @@ export function renderMotionContactSheetPng(
   frames = 16,
   cols = 4,
   theme: Theme = defaultTheme,
+  opts: { soloIds?: readonly string[]; checkerboard?: boolean } = {},
 ): Buffer {
   ensureCanvasFonts();
+  const effectiveScene = opts.soloIds?.length ? filterMotionSceneSolo(scene, opts.soloIds) : scene;
+  scene = effectiveScene;
   const count = Math.max(1, Math.min(64, Math.floor(frames)));
   const columns = Math.max(1, Math.min(count, Math.floor(cols)));
   const rows = Math.ceil(count / columns);
@@ -405,8 +488,18 @@ export function renderMotionContactSheetPng(
     drawMotionFrame(fctx, scene, t, theme);
     const dx = pad + (i % columns) * (thumbW + pad);
     const dy = pad + Math.floor(i / columns) * (thumbH + pad);
-    sctx.fillStyle = "#1b1e26";
-    sctx.fillRect(dx, dy, thumbW, thumbH);
+    if (opts.checkerboard) {
+      sctx.save();
+      sctx.beginPath();
+      sctx.rect(dx, dy, thumbW, thumbH);
+      sctx.clip();
+      sctx.translate(dx, dy);
+      drawAlphaCheckerboard(sctx, thumbW, thumbH, 10);
+      sctx.restore();
+    } else {
+      sctx.fillStyle = "#1b1e26";
+      sctx.fillRect(dx, dy, thumbW, thumbH);
+    }
     sctx.drawImage(frameCanvas, dx, dy, thumbW, thumbH);
     sctx.fillStyle = "rgba(0,0,0,0.65)";
     sctx.fillRect(dx + 6, dy + 6, 56, 22);
@@ -566,6 +659,9 @@ export async function renderMotionVideo(
   opts: RenderMotionOptions = {},
 ): Promise<string> {
   ensureCanvasFonts();
+  if (opts.soloIds?.length) {
+    scene = filterMotionSceneSolo(scene, opts.soloIds);
+  }
   const absOut = resolve(outPath);
   await mkdir(dirname(absOut), { recursive: true });
 
