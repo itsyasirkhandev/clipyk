@@ -27,7 +27,11 @@ export type MotionSfxKind =
   | "whoosh"
   | "rise"
   | "typing"
-  | "bed";
+  | "bed"
+  | "detent"
+  | "ladder"
+  | "tear"
+  | "bubble";
 
 export type MotionTextAlign = "left" | "center" | "right" | "num";
 
@@ -99,6 +103,7 @@ export interface MotionSfxCue {
   gain: number;
   freq?: number;
   len?: number;
+  step?: number;
 }
 
 export interface MotionSceneHeader {
@@ -144,6 +149,10 @@ const SFX_SET = new Set<string>([
   "rise",
   "typing",
   "bed",
+  "detent",
+  "ladder",
+  "tear",
+  "bubble",
 ]);
 const ALIGN_SET = new Set<string>(["left", "center", "right", "num"]);
 const NUMERIC_PROPS = new Set<string>([
@@ -282,12 +291,13 @@ function parseHeaderLine(
   return header;
 }
 
-const SFX_NUM_FIELDS: Readonly<Record<string, "at" | "to" | "gain" | "freq" | "len">> = {
+const SFX_NUM_FIELDS: Readonly<Record<string, "at" | "to" | "gain" | "freq" | "len" | "step">> = {
   at: "at",
   to: "to",
   gain: "gain",
   f: "freq",
   len: "len",
+  step: "step",
 };
 
 function parseSfxLine(
