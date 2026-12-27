@@ -428,14 +428,23 @@ export function drawMotionFrame(
   }
 }
 
+export interface MotionRenderVisualOptions {
+  readonly soloIds?: readonly string[];
+  readonly checkerboard?: boolean;
+}
+
+function prepareMotionScene(scene: MotionScene, opts: MotionRenderVisualOptions): MotionScene {
+  ensureCanvasFonts();
+  return opts.soloIds?.length ? filterMotionSceneSolo(scene, opts.soloIds) : scene;
+}
+
 export function rasterizeMotionPng(
   scene: MotionScene,
   timeSec: number,
   theme: Theme = defaultTheme,
-  opts: { soloIds?: readonly string[]; checkerboard?: boolean } = {},
+  opts: MotionRenderVisualOptions = {},
 ): Buffer {
-  ensureCanvasFonts();
-  const effectiveScene = opts.soloIds?.length ? filterMotionSceneSolo(scene, opts.soloIds) : scene;
+  const effectiveScene = prepareMotionScene(scene, opts);
   const canvas = createCanvas(effectiveScene.header.width, effectiveScene.header.height);
   const ctx = canvas.getContext("2d");
   if (opts.checkerboard) {
@@ -461,11 +470,9 @@ export function renderMotionContactSheetPng(
   frames = 16,
   cols = 4,
   theme: Theme = defaultTheme,
-  opts: { soloIds?: readonly string[]; checkerboard?: boolean } = {},
+  opts: MotionRenderVisualOptions = {},
 ): Buffer {
-  ensureCanvasFonts();
-  const effectiveScene = opts.soloIds?.length ? filterMotionSceneSolo(scene, opts.soloIds) : scene;
-  scene = effectiveScene;
+  scene = prepareMotionScene(scene, opts);
   const count = Math.max(1, Math.min(64, Math.floor(frames)));
   const columns = Math.max(1, Math.min(count, Math.floor(cols)));
   const rows = Math.ceil(count / columns);

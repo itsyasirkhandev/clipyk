@@ -9,7 +9,7 @@ export interface RunSignalsCommandOptions {
   readonly json?: boolean;
 }
 
-export function parseNormalizedRegionArg(raw: string): NormalizedRegion {
+function parseNormalizedRegionArg(raw: string): NormalizedRegion {
   const parts = raw.split(",").map((s) => Number.parseFloat(s.trim()));
   if (parts.length !== 4 || parts.some((n) => !Number.isFinite(n))) {
     throw new Error(`Invalid --region "${raw}". Expected x,y,w,h in 0..1 (e.g. 0.1,0.75,0.8,0.2).`);

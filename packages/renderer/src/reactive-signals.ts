@@ -110,6 +110,34 @@ export function suggestAdaptiveScrim(luminance: number): AdaptiveScrimRecommenda
   };
 }
 
+function frameRmsWindow(pcm: Float32Array, start: number, end: number): number {
+  const len = end - start;
+  if (len <= 0) return 0;
+  let sq = 0;
+  for (let i = start; i < end; i += 1) {
+    const s = pcm[i] ?? 0;
+    sq += s * s;
+  }
+  return Math.sqrt(sq / len);
+}
+
+function smoothAudioEnvelope(
+  rawRms: readonly number[],
+  maxRms: number,
+  attack: number,
+  release: number,
+): number[] {
+  const out: number[] = [];
+  let env = 0;
+  for (const r of rawRms) {
+    const norm = clamp01(r / maxRms);
+    const coeff = norm > env ? attack : release;
+    env += (norm - env) * coeff;
+    out.push(Number(clamp01(env).toFixed(4)));
+  }
+  return out;
+}
+
 /**
  * Convert mono float PCM samples into a smooth per-frame 0..1 audio gain envelope (RMS + attack/release).
  */
@@ -128,48 +156,42 @@ export function sampleAudioEnvelope(
   for (let f = 0; f < totalFrames; f += 1) {
     const start = Math.floor((f / fps) * sampleRate);
     const end = Math.min(pcm.length, start + samplesPerFrame);
-    let sq = 0;
-    const len = Math.max(0, end - start);
-    for (let i = start; i < end; i += 1) {
-      const s = pcm[i] ?? 0;
-      sq += s * s;
-    }
-    const rms = len > 0 ? Math.sqrt(sq / len) : 0;
+    const rms = frameRmsWindow(pcm, start, end);
     rawRms.push(rms);
     if (rms > maxRms) maxRms = rms;
   }
 
-  const attack = opts.attack ?? 0.65;
-  const release = opts.release ?? 0.22;
-  const out: number[] = [];
-  let env = 0;
-  for (const r of rawRms) {
-    const norm = clamp01(r / maxRms);
-    const coeff = norm > env ? attack : release;
-    env += (norm - env) * coeff;
-    out.push(Number(clamp01(env).toFixed(4)));
-  }
-  return out;
+  return smoothAudioEnvelope(rawRms, maxRms, opts.attack ?? 0.65, opts.release ?? 0.22);
 }
 
-function runFfmpegBuffer(ffmpegBin: string, args: readonly string[]): Promise<Buffer> {
-  return new Promise((resolvePromise, reject) => {
-    const child = spawn(ffmpegBin, [...args], { stdio: ["ignore", "pipe", "pipe"] });
-    const chunks: Buffer[] = [];
-    let stderr = "";
-    child.stdout.on("data", (chunk: Buffer) => chunks.push(chunk));
-    child.stderr.on("data", (chunk: Buffer) => {
-      stderr += chunk.toString("utf8");
-    });
-    child.on("error", reject);
-    child.on("close", (code) => {
-      if (code === 0) {
-        resolvePromise(Buffer.concat(chunks));
-      } else {
-        reject(new Error(`ffmpeg exited ${code}: ${stderr.slice(-400)}`));
-      }
-    });
+async function runFfmpegBuffer(ffmpegBin: string, args: readonly string[]): Promise<Buffer> {
+  const child = spawn(ffmpegBin, [...args], { stdio: ["ignore", "pipe", "pipe"] });
+  const stdoutParts: Buffer[] = [];
+  const stderrParts: Buffer[] = [];
+  const exitPromise = new Promise<number | null>((res, rej) => {
+    child.once("error", rej);
+    child.once("close", res);
   });
+
+  await Promise.all([
+    (async () => {
+      for await (const chunk of child.stdout) {
+        stdoutParts.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+      }
+    })(),
+    (async () => {
+      for await (const chunk of child.stderr) {
+        stderrParts.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+      }
+    })(),
+  ]);
+
+  const code = await exitPromise;
+  if (code !== 0) {
+    const stderrText = Buffer.concat(stderrParts).toString("utf8");
+    throw new Error(`ffmpeg exited ${code}: ${stderrText.slice(-400)}`);
+  }
+  return Buffer.concat(stdoutParts);
 }
 
 /**

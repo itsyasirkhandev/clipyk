@@ -1,9 +1,13 @@
 import { z } from "zod/v4";
 import {
+  buildCustomGraphicsSchemaDoc,
+  buildMotionSchemaDoc,
+  buildPatchSchemaDoc,
+} from "./schema-docs-extra";
+import {
   CAPTION_THEME_IDS,
   CaptionChoreographySchema,
   LayoutSchema,
-  PatchActionSchema,
   ProductionSfxSchema,
   SCENE_REGISTRY,
   SceneComponentIdSchema,
@@ -446,121 +450,6 @@ function formatJsonSummary(doc: { topic: string; description: string }): string 
   ].join("\n");
 }
 
-function buildPatchSchemaDoc() {
-  return {
-    topic: "patch" as const,
-    description:
-      "Schema for atomic `ve patch <workdir> --actions edits.json` batches. Applies typed mutations in memory, writes updated project JSON atomically, and reports changes + semantic warnings.",
-    actionTypes: [
-      "addScene",
-      "updateScene",
-      "removeScene",
-      "setTheme",
-      "setCaptionTheme",
-      "addSfx",
-      "removeSfx",
-      "addScreenFocus",
-      "removeScreenFocus",
-    ],
-    schema: toJsonSchemaRecord(PatchActionSchema),
-    example: [
-      {
-        type: "addScene",
-        scene: {
-          id: "scene-hero",
-          anchor: { startWord: 0, endWord: 6 },
-          layout: "lower-card",
-          component: "TitleCard",
-          props: { title: "SHIP FASTER", emphasis: "95 fps" },
-        },
-      },
-      { type: "setTheme", theme: { accent: "#38BDF8" } },
-    ],
-  };
-}
-
-function buildMotionSchemaDoc() {
-  return {
-    topic: "motion" as const,
-    description:
-      "Declarative `.motion` DSL reference for `ve motion check|inspect|still|sheet|sound|render`. Supports `--solo <id[,id2]>` and `--checkerboard` for isolated alpha inspection.",
-    elements: [
-      {
-        kind: "text",
-        fields: "id, x, y, text, size, color, align, stagger, rise, lstart, ldur, from, to",
-      },
-      { kind: "rect", fields: "id, x, y, w, h, r, fill, stroke, sw, opacity, from, to" },
-      { kind: "circle", fields: "id, x, y, r, fill, stroke, sw, opacity, from, to" },
-      { kind: "ring", fields: "id, x, y, r, sw, color, progress, from, to" },
-      { kind: "line", fields: "id, x1, y1, x2, y2, color, sw, progress, from, to" },
-      { kind: "burst", fields: "id, x, y, count, radius, color, life, from" },
-      { kind: "rays", fields: "id, x, y, count, inner, outer, color, from, to" },
-      { kind: "group", fields: "id, x, y, scale, rot, opacity (wraps child elements)" },
-      { kind: "repeat", fields: "id, n, dt (staggers child element copies)" },
-    ],
-    cliCommands: [
-      "ve motion check <file.motion>",
-      "ve motion inspect <file.motion>",
-      "ve motion still <file.motion> <sec> [--solo id] [--checkerboard]",
-      "ve motion sheet <file.motion> [--solo id] [--checkerboard]",
-      "ve motion render <file.motion> [--alpha] [--solo id]",
-    ],
-  };
-}
-
-function buildCustomGraphicsSchemaDoc() {
-  return {
-    topic: "custom-graphics" as const,
-    description:
-      "Programmatic TypeScript custom graphics API in `@clipyk/renderer` (npm: `@clipyk-cli/renderer`) for bespoke browserless motion graphics at 60-95+ fps on CPU.",
-    primitives: [
-      {
-        name: "solveSpring / springValue",
-        module: "@clipyk/renderer",
-        usage:
-          "Analytical 2nd-order damped spring physics (zero drift, deterministic at any time t).",
-      },
-      {
-        name: "evaluateCamera2D / applyCameraTransform",
-        module: "@clipyk/renderer",
-        usage: "2D keyframed camera pan/zoom/rotation + handheld shake.",
-      },
-      {
-        name: "renderFrameWithMotionBlur",
-        module: "@clipyk/renderer",
-        usage: "Linear-light subframe shutter motion blur.",
-      },
-      {
-        name: "computeFrameLuminance / suggestAdaptiveScrim / extractMediaSignals",
-        module: "@clipyk/renderer",
-        usage:
-          "Reactive Rec.709 mediaLuminance, mediaColor, audioGain envelope, and adaptive scrim contrast.",
-      },
-      {
-        name: "trackPointsInVideo / trackPointsInGrayFrames",
-        module: "@clipyk/renderer",
-        usage: "Lightweight 2D NCC subpixel point tracker and rigid motion estimator.",
-      },
-      {
-        name: "encodeFramesWithFfmpeg / runFfmpegFramePipe",
-        module: "@clipyk/renderer",
-        usage: "Raw RGBA pipe to FFmpeg (H.264 MP4 or transparent ProRes 4444 MOV).",
-      },
-      {
-        name: "takumi-js + @napi-rs/canvas + @chenglou/pretext",
-        module: "@clipyk/renderer",
-        usage:
-          "Declarative Rust JSX/Tailwind cards, Skia 2D canvas, and inline kinetic typography.",
-      },
-    ],
-    workflow: [
-      "1. Read .agents/skills/custom-video-graphics/SKILL.md and developer-video-graphics/SKILL.md",
-      "2. Author a deterministic renderFrame(frameIdx, ctx) script using @clipyk/renderer",
-      "3. Inspect contact sheet + full-res stills (and --solo for overlays) before final MP4/ProRes render",
-    ],
-  };
-}
-
 interface CompactFieldLine {
   readonly scope: string;
   readonly field: string;
@@ -618,58 +507,108 @@ function formatComponentCompact(id: SceneComponentId, json: boolean): string {
   return lines.join("\n");
 }
 
-function runSchemaFind(
-  terms: readonly string[],
+interface SchemaMatchEntry {
+  readonly scope: string;
+  readonly match: string;
+}
+
+function matchesAllNeedles(haystack: string, needles: readonly string[]): boolean {
+  const lower = haystack.toLowerCase();
+  return needles.every((n) => lower.includes(n));
+}
+
+function formatSchemaFieldLine(f: CompactFieldLine): string {
+  const req = f.required ? "required" : "optional";
+  const desc = f.description ? ` — ${f.description}` : "";
+  return `${f.field}: ${f.type} (${req})${desc}`;
+}
+
+function collectSingleSceneMatches(
+  id: SceneComponentId,
+  needles: readonly string[],
+  out: SchemaMatchEntry[],
+): void {
+  const entry = componentEntry(id);
+  const header = `${id} (${entry.defaultLayout}): ${entry.whenToUse}`;
+  if (matchesAllNeedles(header, needles)) {
+    out.push({ scope: `scene:${id}`, match: header });
+  }
+  const lines = flattenJsonSchemaFields(id, entry.propsSchema).map(formatSchemaFieldLine);
+  collectListMatches(`scene:${id}`, `${id} `, lines, needles, out);
+}
+
+function collectSceneMatches(needles: readonly string[], out: SchemaMatchEntry[]): void {
+  for (const id of SceneComponentIdSchema.options) {
+    collectSingleSceneMatches(id, needles, out);
+  }
+}
+
+function collectListMatches(
+  scope: string,
+  prefix: string,
+  lines: readonly string[],
+  needles: readonly string[],
+  out: SchemaMatchEntry[],
+): void {
+  for (const line of lines) {
+    if (matchesAllNeedles(`${prefix}${line}`, needles)) {
+      out.push({ scope, match: line });
+    }
+  }
+}
+
+function shouldSearchScope(scopeTopic: string | undefined, targets: readonly string[]): boolean {
+  return !scopeTopic || scopeTopic === "all" || targets.includes(scopeTopic);
+}
+
+const FIND_SCOPES: ReadonlyArray<{
+  readonly targets: readonly string[];
+  readonly collect: (needles: readonly string[], out: SchemaMatchEntry[]) => void;
+}> = [
+  { targets: ["scenes"], collect: collectSceneMatches },
+  {
+    targets: ["patch"],
+    collect: (n, out) =>
+      collectListMatches(
+        "patch",
+        "",
+        buildPatchSchemaDoc().actionTypes.map((a) => `ve patch action: ${a}`),
+        n,
+        out,
+      ),
+  },
+  {
+    targets: ["motion", "motion-dsl"],
+    collect: (n, out) =>
+      collectListMatches(
+        "motion",
+        "motion ",
+        buildMotionSchemaDoc().elements.map((e) => `${e.kind}: ${e.fields}`),
+        n,
+        out,
+      ),
+  },
+  {
+    targets: ["custom-graphics"],
+    collect: (n, out) =>
+      collectListMatches(
+        "custom-graphics",
+        "custom-graphics ",
+        buildCustomGraphicsSchemaDoc().primitives.map(
+          (p) => `${p.name} (${p.module}) — ${p.usage}`,
+        ),
+        n,
+        out,
+      ),
+  },
+];
+
+function formatSchemaFindResult(
+  needles: readonly string[],
   scopeTopic: string | undefined,
+  matches: readonly SchemaMatchEntry[],
   json: boolean,
 ): string {
-  const needles = terms.map((t) => t.trim().toLowerCase()).filter(Boolean);
-  const matches: Array<{ scope: string; match: string }> = [];
-  const matchesAll = (haystack: string) => needles.every((n) => haystack.toLowerCase().includes(n));
-
-  const includeScenes = !scopeTopic || scopeTopic === "scenes" || scopeTopic === "all";
-  if (includeScenes) {
-    for (const id of SceneComponentIdSchema.options) {
-      const entry = componentEntry(id);
-      const header = `${id} (${entry.defaultLayout}): ${entry.whenToUse}`;
-      if (matchesAll(header)) {
-        matches.push({ scope: `scene:${id}`, match: header });
-      }
-      for (const f of flattenJsonSchemaFields(id, entry.propsSchema)) {
-        const line = `${f.field}: ${f.type} (${f.required ? "required" : "optional"})${f.description ? ` — ${f.description}` : ""}`;
-        if (matchesAll(`${id} ${line}`)) {
-          matches.push({ scope: `scene:${id}`, match: line });
-        }
-      }
-    }
-  }
-
-  const includePatch = !scopeTopic || scopeTopic === "patch" || scopeTopic === "all";
-  if (includePatch) {
-    for (const act of buildPatchSchemaDoc().actionTypes) {
-      const line = `ve patch action: ${act}`;
-      if (matchesAll(line)) matches.push({ scope: "patch", match: line });
-    }
-  }
-
-  const includeMotion =
-    !scopeTopic || scopeTopic === "motion" || scopeTopic === "motion-dsl" || scopeTopic === "all";
-  if (includeMotion) {
-    for (const el of buildMotionSchemaDoc().elements) {
-      const line = `${el.kind}: ${el.fields}`;
-      if (matchesAll(`motion ${line}`)) matches.push({ scope: "motion", match: line });
-    }
-  }
-
-  const includeCustom = !scopeTopic || scopeTopic === "custom-graphics" || scopeTopic === "all";
-  if (includeCustom) {
-    for (const p of buildCustomGraphicsSchemaDoc().primitives) {
-      const line = `${p.name} (${p.module}) — ${p.usage}`;
-      if (matchesAll(`custom-graphics ${line}`))
-        matches.push({ scope: "custom-graphics", match: line });
-    }
-  }
-
   if (json) {
     return JSON.stringify(
       { query: needles, scope: scopeTopic ?? "all", count: matches.length, matches },
@@ -680,10 +619,26 @@ function runSchemaFind(
   if (matches.length === 0) {
     return `No schema matches for: ${needles.join(" + ")}`;
   }
+  const suffix = matches.length === 1 ? "" : "es";
   return [
-    `# clipyk schema --find ${needles.join(" ")} (${matches.length} match${matches.length === 1 ? "" : "es"})`,
+    `# clipyk schema --find ${needles.join(" ")} (${matches.length} match${suffix})`,
     ...matches.map((m) => `  [${m.scope}] ${m.match}`),
   ].join("\n");
+}
+
+function runSchemaFind(
+  terms: readonly string[],
+  scopeTopic: string | undefined,
+  json: boolean,
+): string {
+  const needles = terms.map((t) => t.trim().toLowerCase()).filter(Boolean);
+  const matches: SchemaMatchEntry[] = [];
+  for (const scope of FIND_SCOPES) {
+    if (shouldSearchScope(scopeTopic, scope.targets)) {
+      scope.collect(needles, matches);
+    }
+  }
+  return formatSchemaFindResult(needles, scopeTopic, matches, json);
 }
 
 const SCHEMA_HANDLERS: Record<string, (json: boolean) => string> = {

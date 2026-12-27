@@ -40,6 +40,11 @@ export interface UnpackProjectBundleResult {
   readonly extractedFiles: readonly string[];
 }
 
+export interface ZipInputEntry {
+  readonly name: string;
+  readonly data: Buffer;
+}
+
 const CORE_PROJECT_FILES = new Set([
   "production.json",
   "overrides.json",
@@ -96,11 +101,6 @@ function crc32(buf: Buffer): number {
     c = (CRC32_TABLE[(c ^ byte) & 0xff] ?? 0) ^ (c >>> 8);
   }
   return (c ^ 0xffffffff) >>> 0;
-}
-
-interface ZipInputEntry {
-  readonly name: string;
-  readonly data: Buffer;
 }
 
 /** Build a standard PKZIP archive (deflate) with zero external dependencies. */
@@ -167,54 +167,62 @@ export function buildZipBuffer(entries: readonly ZipInputEntry[]): Buffer {
   return Buffer.concat([...localParts, ...centralParts, eocd]);
 }
 
-/** Read and verify entries from a PKZIP buffer (store or deflate). */
-export function parseZipBuffer(zipBuf: Buffer): ZipInputEntry[] {
-  let eocdOffset = -1;
-  for (let i = zipBuf.length - 22; i >= Math.max(0, zipBuf.length - 65557); i -= 1) {
+function findZipEocdOffset(zipBuf: Buffer): number {
+  const minPos = Math.max(0, zipBuf.length - 65557);
+  for (let i = zipBuf.length - 22; i >= minPos; i -= 1) {
     if (zipBuf.readUInt32LE(i) === 0x06054b50) {
-      eocdOffset = i;
-      break;
+      return i;
     }
   }
-  if (eocdOffset < 0) {
-    throw new Error("Invalid .clipyk bundle: missing ZIP end-of-central-directory record.");
-  }
+  throw new Error("Invalid .clipyk bundle: missing ZIP end-of-central-directory record.");
+}
 
+function decompressZipPayload(method: number, name: string, rawPayload: Buffer): Buffer {
+  if (method === 0) return Buffer.from(rawPayload);
+  if (method === 8) return inflateRawSync(rawPayload);
+  throw new Error(`Unsupported ZIP compression method ${method} for "${name}".`);
+}
+
+function decodeZipCentralEntry(
+  zipBuf: Buffer,
+  cdOffset: number,
+): { entry: ZipInputEntry; nextOffset: number } {
+  if (zipBuf.readUInt32LE(cdOffset) !== 0x02014b50) {
+    throw new Error("Invalid .clipyk bundle: corrupt central directory header.");
+  }
+  const method = zipBuf.readUInt16LE(cdOffset + 10);
+  const expectedCrc = zipBuf.readUInt32LE(cdOffset + 16);
+  const compressedSize = zipBuf.readUInt32LE(cdOffset + 20);
+  const nameLen = zipBuf.readUInt16LE(cdOffset + 28);
+  const extraLen = zipBuf.readUInt16LE(cdOffset + 30);
+  const commentLen = zipBuf.readUInt16LE(cdOffset + 32);
+  const localHeaderOffset = zipBuf.readUInt32LE(cdOffset + 42);
+  const name = zipBuf.subarray(cdOffset + 46, cdOffset + 46 + nameLen).toString("utf8");
+  const nextOffset = cdOffset + 46 + nameLen + extraLen + commentLen;
+
+  const localNameLen = zipBuf.readUInt16LE(localHeaderOffset + 26);
+  const localExtraLen = zipBuf.readUInt16LE(localHeaderOffset + 28);
+  const dataStart = localHeaderOffset + 30 + localNameLen + localExtraLen;
+  const rawPayload = zipBuf.subarray(dataStart, dataStart + compressedSize);
+  const data = decompressZipPayload(method, name, rawPayload);
+
+  if (crc32(data) !== expectedCrc) {
+    throw new Error(`CRC-32 mismatch for "${name}" in .clipyk bundle.`);
+  }
+  return { entry: { name, data }, nextOffset };
+}
+
+/** Read and verify entries from a PKZIP buffer (store or deflate). */
+export function parseZipBuffer(zipBuf: Buffer): ZipInputEntry[] {
+  const eocdOffset = findZipEocdOffset(zipBuf);
   const entryCount = zipBuf.readUInt16LE(eocdOffset + 10);
   let cdOffset = zipBuf.readUInt32LE(eocdOffset + 16);
   const entries: ZipInputEntry[] = [];
 
   for (let i = 0; i < entryCount; i += 1) {
-    if (zipBuf.readUInt32LE(cdOffset) !== 0x02014b50) {
-      throw new Error("Invalid .clipyk bundle: corrupt central directory header.");
-    }
-    const method = zipBuf.readUInt16LE(cdOffset + 10);
-    const expectedCrc = zipBuf.readUInt32LE(cdOffset + 16);
-    const compressedSize = zipBuf.readUInt32LE(cdOffset + 20);
-    const nameLen = zipBuf.readUInt16LE(cdOffset + 28);
-    const extraLen = zipBuf.readUInt16LE(cdOffset + 30);
-    const commentLen = zipBuf.readUInt16LE(cdOffset + 32);
-    const localHeaderOffset = zipBuf.readUInt32LE(cdOffset + 42);
-    const name = zipBuf.subarray(cdOffset + 46, cdOffset + 46 + nameLen).toString("utf8");
-    cdOffset += 46 + nameLen + extraLen + commentLen;
-
-    const localNameLen = zipBuf.readUInt16LE(localHeaderOffset + 26);
-    const localExtraLen = zipBuf.readUInt16LE(localHeaderOffset + 28);
-    const dataStart = localHeaderOffset + 30 + localNameLen + localExtraLen;
-    const rawPayload = zipBuf.subarray(dataStart, dataStart + compressedSize);
-    const data =
-      method === 0
-        ? Buffer.from(rawPayload)
-        : method === 8
-          ? inflateRawSync(rawPayload)
-          : (() => {
-              throw new Error(`Unsupported ZIP compression method ${method} for "${name}".`);
-            })();
-
-    if (crc32(data) !== expectedCrc) {
-      throw new Error(`CRC-32 mismatch for "${name}" in .clipyk bundle.`);
-    }
-    entries.push({ name, data });
+    const decoded = decodeZipCentralEntry(zipBuf, cdOffset);
+    entries.push(decoded.entry);
+    cdOffset = decoded.nextOffset;
   }
   return entries;
 }
@@ -264,6 +272,45 @@ function sha256Hex(buf: Buffer): string {
   return createHash("sha256").update(buf).digest("hex");
 }
 
+async function collectWorkdirJsonRefs(
+  absWorkdir: string,
+  allFiles: readonly string[],
+): Promise<Set<string>> {
+  const jsonRefs = new Set<string>();
+  for (const filePath of allFiles) {
+    const rel = relative(absWorkdir, filePath).replaceAll("\\", "/");
+    if (!CORE_PROJECT_FILES.has(rel) || !rel.endsWith(".json")) continue;
+    const content = await readFile(filePath, "utf8");
+    for (const s of collectReferencedStrings(content)) jsonRefs.add(s);
+  }
+  return jsonRefs;
+}
+
+function shouldKeepNonCoreFile(
+  ext: string,
+  topDir: string,
+  referenced: boolean,
+  prune: boolean,
+  includeVideo: boolean,
+): boolean {
+  if (VIDEO_EXTENSIONS.has(ext)) return includeVideo && (!prune || referenced);
+  if (ASSET_EXTENSIONS.has(ext)) return !prune || referenced || topDir === "feedback";
+  return !prune;
+}
+
+function shouldKeepWorkdirFile(
+  rel: string,
+  jsonRefs: ReadonlySet<string>,
+  prune: boolean,
+  includeVideo: boolean,
+): boolean {
+  if (CORE_PROJECT_FILES.has(rel)) return true;
+  const topDir = rel.split("/")[0] ?? "";
+  if (PRUNABLE_DIRS.has(topDir)) return false;
+  const ext = extname(rel).toLowerCase();
+  return shouldKeepNonCoreFile(ext, topDir, isReferencedInJson(rel, jsonRefs), prune, includeVideo);
+}
+
 /**
  * Pack a Clipyk workdir into a self-contained portable `.clipyk` ZIP bundle.
  * When `prune` is enabled (default true), unreferenced assets and temp/chunk intermediates are excluded.
@@ -281,15 +328,7 @@ export async function packProjectBundle(
     : resolve(absWorkdir, "..", `${basename(absWorkdir)}.clipyk`);
 
   const allFiles = (await walkFiles(absWorkdir)).toSorted((a, b) => a.localeCompare(b));
-  const jsonRefs = new Set<string>();
-
-  for (const filePath of allFiles) {
-    const rel = relative(absWorkdir, filePath).replaceAll("\\", "/");
-    if (CORE_PROJECT_FILES.has(rel) && rel.endsWith(".json")) {
-      const content = await readFile(filePath, "utf8");
-      for (const s of collectReferencedStrings(content)) jsonRefs.add(s);
-    }
-  }
+  const jsonRefs = await collectWorkdirJsonRefs(absWorkdir, allFiles);
 
   const zipInputs: ZipInputEntry[] = [];
   const packedFiles: BundleFileEntry[] = [];
@@ -299,42 +338,15 @@ export async function packProjectBundle(
 
   for (const filePath of allFiles) {
     const rel = relative(absWorkdir, filePath).replaceAll("\\", "/");
-    const topDir = rel.split("/")[0] ?? "";
-    const ext = extname(rel).toLowerCase();
-    const info = await stat(filePath);
-
-    const isCore = CORE_PROJECT_FILES.has(rel);
-    const isPrunableDir = PRUNABLE_DIRS.has(topDir);
-    const isVideo = VIDEO_EXTENSIONS.has(ext);
-    const isAsset = ASSET_EXTENSIONS.has(ext);
-    const referenced = isReferencedInJson(rel, jsonRefs);
-
-    let keep = false;
-    if (isCore) {
-      keep = true;
-    } else if (isPrunableDir) {
-      keep = false;
-    } else if (isVideo) {
-      keep = includeVideo && (!prune || referenced);
-    } else if (isAsset) {
-      keep = !prune || referenced || topDir === "feedback";
-    } else {
-      keep = !prune;
-    }
-
-    if (!keep) {
+    if (!shouldKeepWorkdirFile(rel, jsonRefs, prune, includeVideo)) {
+      const info = await stat(filePath);
       prunedFiles.push(rel);
       prunedBytes += info.size;
       continue;
     }
 
     const data = await readFile(filePath);
-    const entry: BundleFileEntry = {
-      archivePath: rel,
-      bytes: data.length,
-      sha256: sha256Hex(data),
-    };
-    packedFiles.push(entry);
+    packedFiles.push({ archivePath: rel, bytes: data.length, sha256: sha256Hex(data) });
     totalPackedBytes += data.length;
     zipInputs.push({ name: rel, data });
   }
@@ -351,8 +363,7 @@ export async function packProjectBundle(
   zipInputs.unshift({ name: "clipyk-bundle.manifest.json", data: manifestBuf });
 
   if (!dryRun) {
-    const zipBuf = buildZipBuffer(zipInputs);
-    await writeFile(bundlePath, zipBuf);
+    await writeFile(bundlePath, buildZipBuffer(zipInputs));
   }
 
   return {

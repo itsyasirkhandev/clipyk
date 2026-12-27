@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { resolve } from "node:path";
 import { resolveFfmpegBin } from "./ffmpeg-bin";
 
@@ -118,6 +118,34 @@ function normalizedCrossCorrelation(a: Float32Array, b: Float32Array): number {
   return num / denom;
 }
 
+function searchGridPeak(
+  evalAt: (px: number, py: number) => number,
+  centerX: number,
+  centerY: number,
+  radius: number,
+  step: number,
+  initialBest: { x: number; y: number; corr: number },
+): { x: number; y: number; corr: number } {
+  let { x: bestX, y: bestY, corr: bestCorr } = initialBest;
+  for (let dy = -radius; dy <= radius; dy += step) {
+    for (let dx = -radius; dx <= radius; dx += step) {
+      const c = evalAt(centerX + dx, centerY + dy);
+      if (c > bestCorr) {
+        bestCorr = c;
+        bestX = centerX + dx;
+        bestY = centerY + dy;
+      }
+    }
+  }
+  return { x: bestX, y: bestY, corr: bestCorr };
+}
+
+function parabolicSubpixelOffset(cPrev: number, cCenter: number, cNext: number): number {
+  const denom = 2 * (cPrev - 2 * cCenter + cNext);
+  if (Math.abs(denom) <= 1e-6) return 0;
+  return Math.max(-0.5, Math.min(0.5, (cPrev - cNext) / denom));
+}
+
 /**
  * Track a single patch from `template` onto `frame` using coarse integer NCC search
  * followed by parabolic sub-pixel refinement.
@@ -136,10 +164,6 @@ export function matchPatchInFrame(
   const gy = Math.round(guessY);
   const step = searchRadius >= 16 ? 2 : 1;
 
-  let bestX = gx;
-  let bestY = gy;
-  let bestCorr = -2;
-
   const evalAt = (px: number, py: number): number => {
     if (
       px < patchRadius ||
@@ -149,53 +173,32 @@ export function matchPatchInFrame(
     ) {
       return -2;
     }
-    const cand = extractPatch(frame, width, height, px, py, patchRadius);
-    return normalizedCrossCorrelation(template, cand);
+    return normalizedCrossCorrelation(
+      template,
+      extractPatch(frame, width, height, px, py, patchRadius),
+    );
   };
 
-  for (let dy = -searchRadius; dy <= searchRadius; dy += step) {
-    for (let dx = -searchRadius; dx <= searchRadius; dx += step) {
-      const c = evalAt(gx + dx, gy + dy);
-      if (c > bestCorr) {
-        bestCorr = c;
-        bestX = gx + dx;
-        bestY = gy + dy;
-      }
-    }
-  }
-
-  // Fine 1px local refinement around coarse peak.
+  let best = searchGridPeak(evalAt, gx, gy, searchRadius, step, { x: gx, y: gy, corr: -2 });
   if (step > 1) {
-    const cx = bestX;
-    const cy = bestY;
-    for (let dy = -1; dy <= 1; dy += 1) {
-      for (let dx = -1; dx <= 1; dx += 1) {
-        const c = evalAt(cx + dx, cy + dy);
-        if (c > bestCorr) {
-          bestCorr = c;
-          bestX = cx + dx;
-          bestY = cy + dy;
-        }
-      }
-    }
+    best = searchGridPeak(evalAt, best.x, best.y, 1, 1, best);
   }
 
-  // Parabolic subpixel peak fit along X and Y.
-  const cLeft = evalAt(bestX - 1, bestY);
-  const cRight = evalAt(bestX + 1, bestY);
-  const cUp = evalAt(bestX, bestY - 1);
-  const cDown = evalAt(bestX, bestY + 1);
-
-  const denomX = 2 * (cLeft - 2 * bestCorr + cRight);
-  const denomY = 2 * (cUp - 2 * bestCorr + cDown);
-  const subX =
-    Math.abs(denomX) > 1e-6 ? Math.max(-0.5, Math.min(0.5, (cLeft - cRight) / denomX)) : 0;
-  const subY = Math.abs(denomY) > 1e-6 ? Math.max(-0.5, Math.min(0.5, (cUp - cDown) / denomY)) : 0;
+  const subX = parabolicSubpixelOffset(
+    evalAt(best.x - 1, best.y),
+    best.corr,
+    evalAt(best.x + 1, best.y),
+  );
+  const subY = parabolicSubpixelOffset(
+    evalAt(best.x, best.y - 1),
+    best.corr,
+    evalAt(best.x, best.y + 1),
+  );
 
   return {
-    x: Number((bestX + subX).toFixed(3)),
-    y: Number((bestY + subY).toFixed(3)),
-    correlation: Number(Math.max(-1, Math.min(1, bestCorr)).toFixed(4)),
+    x: Number((best.x + subX).toFixed(3)),
+    y: Number((best.y + subY).toFixed(3)),
+    correlation: Number(Math.max(-1, Math.min(1, best.corr)).toFixed(4)),
   };
 }
 
@@ -263,6 +266,89 @@ export function estimateRigidMotion2D(
   };
 }
 
+interface TrackStepConfig {
+  readonly frames: readonly Uint8Array[];
+  readonly templates: readonly Float32Array[];
+  readonly width: number;
+  readonly height: number;
+  readonly patchRadius: number;
+  readonly searchRadius: number;
+  readonly minCorrelation: number;
+}
+
+function trackPointsDirection(
+  cfg: TrackStepConfig,
+  perFrame: TrackedPointSample[][],
+  anchorFrame: number,
+  dir: 1 | -1,
+): void {
+  for (let f = anchorFrame + dir; f >= 0 && f < cfg.frames.length; f += dir) {
+    const prev = perFrame[f - dir];
+    const curBuf = cfg.frames[f];
+    if (!prev || !curBuf) continue;
+    perFrame[f] = prev.map((prevPt, idx) => {
+      const tmpl = cfg.templates[idx];
+      if (!tmpl) return { ...prevPt, lost: true };
+      const matched = matchPatchInFrame(
+        tmpl,
+        curBuf,
+        cfg.width,
+        cfg.height,
+        prevPt.x,
+        prevPt.y,
+        cfg.patchRadius,
+        cfg.searchRadius,
+      );
+      const lost = matched.correlation < cfg.minCorrelation;
+      return {
+        x: lost ? prevPt.x : matched.x,
+        y: lost ? prevPt.y : matched.y,
+        correlation: matched.correlation,
+        lost,
+      };
+    });
+  }
+}
+
+function smoothSinglePoint(
+  perFrame: readonly TrackedPointSample[][],
+  frameIdx: number,
+  ptIdx: number,
+  half: number,
+  fallback: TrackedPointSample,
+): TrackedPointSample {
+  let sx = 0;
+  let sy = 0;
+  let count = 0;
+  const lo = Math.max(0, frameIdx - half);
+  const hi = Math.min(perFrame.length - 1, frameIdx + half);
+  for (let k = lo; k <= hi; k += 1) {
+    const sample = perFrame[k]?.[ptIdx];
+    if (sample && !sample.lost) {
+      sx += sample.x;
+      sy += sample.y;
+      count += 1;
+    }
+  }
+  if (count === 0) return fallback;
+  return {
+    ...fallback,
+    x: Number((sx / count).toFixed(3)),
+    y: Number((sy / count).toFixed(3)),
+  };
+}
+
+function applyBoxSmoothing(
+  perFrame: readonly TrackedPointSample[][],
+  smoothFrames: number,
+): TrackedPointSample[][] {
+  if (smoothFrames <= 0) return perFrame.map((row) => [...row]);
+  const half = Math.max(1, Math.floor(smoothFrames / 2));
+  return perFrame.map((pts, f) =>
+    pts.map((pt, idx) => smoothSinglePoint(perFrame, f, idx, half, pt)),
+  );
+}
+
 /**
  * Pure-memory 2D point tracker over a sequence of grayscale frames (unit-testable without FFmpeg).
  */
@@ -302,70 +388,22 @@ export function trackPointsInGrayFrames(
     lost: false,
   }));
 
-  const stepDirection = (dir: 1 | -1) => {
-    for (let f = anchorFrame + dir; f >= 0 && f < frames.length; f += dir) {
-      const prev = perFrame[f - dir];
-      const curBuf = frames[f];
-      if (!prev || !curBuf) continue;
-      perFrame[f] = prev.map((prevPt, idx) => {
-        const tmpl = templates[idx];
-        if (!tmpl) return { ...prevPt, lost: true };
-        const matched = matchPatchInFrame(
-          tmpl,
-          curBuf,
-          width,
-          height,
-          prevPt.x,
-          prevPt.y,
-          patchRadius,
-          searchRadius,
-        );
-        const lost = matched.correlation < minCorrelation;
-        return {
-          x: lost ? prevPt.x : matched.x,
-          y: lost ? prevPt.y : matched.y,
-          correlation: matched.correlation,
-          lost,
-        };
-      });
-    }
+  const stepCfg: TrackStepConfig = {
+    frames,
+    templates,
+    width,
+    height,
+    patchRadius,
+    searchRadius,
+    minCorrelation,
   };
+  trackPointsDirection(stepCfg, perFrame, anchorFrame, 1);
+  trackPointsDirection(stepCfg, perFrame, anchorFrame, -1);
 
-  stepDirection(1);
-  stepDirection(-1);
-
-  // Optional symmetric box smoothing over tracked positions.
   const smoothFrames = Math.max(0, Math.round(((opts.smoothMs ?? 0) / 1000) * fps));
-  if (smoothFrames > 0) {
-    const half = Math.max(1, Math.floor(smoothFrames / 2));
-    const smoothed: TrackedPointSample[][] = perFrame.map((pts, f) =>
-      pts.map((pt, idx) => {
-        let sx = 0;
-        let sy = 0;
-        let count = 0;
-        for (let k = Math.max(0, f - half); k <= Math.min(frames.length - 1, f + half); k += 1) {
-          const sample = perFrame[k]?.[idx];
-          if (sample && !sample.lost) {
-            sx += sample.x;
-            sy += sample.y;
-            count += 1;
-          }
-        }
-        if (count === 0) return pt;
-        return {
-          ...pt,
-          x: Number((sx / count).toFixed(3)),
-          y: Number((sy / count).toFixed(3)),
-        };
-      }),
-    );
-    for (let i = 0; i < smoothed.length; i += 1) {
-      const row = smoothed[i];
-      if (row) perFrame[i] = row;
-    }
-  }
+  const finalFrames = applyBoxSmoothing(perFrame, smoothFrames);
 
-  return perFrame.map((points, frame) => ({
+  return finalFrames.map((points, frame) => ({
     frame,
     timeSec: Number((frame / fps).toFixed(3)),
     points,
@@ -378,25 +416,24 @@ function probeVideoDimensions(
   inputPath: string,
 ): Promise<{ width: number; height: number; fps: number }> {
   return new Promise((resolvePromise, reject) => {
-    const child = spawn(ffmpegBin, ["-i", inputPath], { stdio: ["ignore", "ignore", "pipe"] });
-    let stderr = "";
-    child.stderr.on("data", (d: Buffer) => {
-      stderr += d.toString("utf8");
-    });
-    child.on("error", reject);
-    child.on("close", () => {
-      const dimMatch = /Stream #\d+:\d+.*Video:.*,\s*(\d{2,5})x(\d{2,5})/.exec(stderr);
-      const fpsMatch = /(\d+(?:\.\d+)?)\s*fps/.exec(stderr);
-      if (!dimMatch?.[1] || !dimMatch[2]) {
-        reject(new Error(`Could not probe video dimensions for "${inputPath}".`));
-        return;
-      }
-      resolvePromise({
-        width: Number.parseInt(dimMatch[1], 10),
-        height: Number.parseInt(dimMatch[2], 10),
-        fps: fpsMatch?.[1] ? Number.parseFloat(fpsMatch[1]) : 30,
-      });
-    });
+    execFile(
+      ffmpegBin,
+      ["-hide_banner", "-i", inputPath],
+      { maxBuffer: 2 * 1024 * 1024 },
+      (_err, _stdout, stderr) => {
+        const dimMatch = /Stream #\d+:\d+.*Video:.*,\s*(\d{2,5})x(\d{2,5})/.exec(stderr);
+        const fpsMatch = /(\d+(?:\.\d+)?)\s*fps/.exec(stderr);
+        if (!dimMatch?.[1] || !dimMatch[2]) {
+          reject(new Error(`Could not probe video dimensions for "${inputPath}".`));
+          return;
+        }
+        resolvePromise({
+          width: Number.parseInt(dimMatch[1], 10),
+          height: Number.parseInt(dimMatch[2], 10),
+          fps: fpsMatch?.[1] ? Number.parseFloat(fpsMatch[1]) : 30,
+        });
+      },
+    );
   });
 }
 

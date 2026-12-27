@@ -143,12 +143,9 @@ function validateSceneProps(scene: Scene): void {
 
 function sceneItemCount(scene: Scene): number {
   const props = scene.props;
-  const items = props.items;
-  if (Array.isArray(items)) return items.length;
-  const steps = props.steps;
-  if (Array.isArray(steps)) return steps.length;
-  const rows = props.rows;
-  if (Array.isArray(rows)) return rows.length;
+  if (Array.isArray(props.items)) return props.items.length;
+  if (Array.isArray(props.steps)) return props.steps.length;
+  if (Array.isArray(props.rows)) return props.rows.length;
   return 0;
 }
 
@@ -163,44 +160,65 @@ function estimateSceneDurationSec(
   return Math.max(0, endWord.end - startWord.start);
 }
 
-export function collectPatchWarnings(state: PatchWorkdirState): PatchWarning[] {
-  const warnings: PatchWarning[] = [];
-  const words = state.transcriptWords;
-  const wordCount = words?.length;
-
-  for (const scene of state.scenes) {
-    if (scene.anchor.endWord < scene.anchor.startWord) {
-      warnings.push({
-        code: "SCENE_OUT_OF_BOUNDS",
-        severity: "error",
-        targetId: scene.id,
-        message: `Scene "${scene.id}" has endWord (${scene.anchor.endWord}) before startWord (${scene.anchor.startWord}).`,
-        fix: `Update anchor so endWord >= startWord.`,
-      });
-    } else if (wordCount !== undefined && scene.anchor.endWord >= wordCount) {
-      warnings.push({
-        code: "SCENE_OUT_OF_BOUNDS",
-        severity: "warn",
-        targetId: scene.id,
-        message: `Scene "${scene.id}" ends at word ${scene.anchor.endWord}, but transcript has ${wordCount} words (0..${Math.max(0, wordCount - 1)}).`,
-        fix: `Clamp anchor.endWord to <= ${Math.max(0, wordCount - 1)}.`,
-      });
-    }
-
-    const count = sceneItemCount(scene);
-    const dur = estimateSceneDurationSec(scene, words);
-    if (count >= 4 && dur !== null && dur < count * 0.35) {
-      warnings.push({
-        code: "SCENE_TOO_SHORT_FOR_ITEMS",
-        severity: "warn",
-        targetId: scene.id,
-        message: `Scene "${scene.id}" (${scene.component}) has ${count} items in ${dur.toFixed(2)}s (< ${(count * 0.35).toFixed(2)}s needed for staggered entrance).`,
-        fix: `Extend anchor.endWord or trim item count to <= ${Math.max(2, Math.floor(dur / 0.35))}.`,
-      });
-    }
+function checkSceneWordBounds(
+  scene: Scene,
+  wordCount: number | undefined,
+  warnings: PatchWarning[],
+): void {
+  if (scene.anchor.endWord < scene.anchor.startWord) {
+    warnings.push({
+      code: "SCENE_OUT_OF_BOUNDS",
+      severity: "error",
+      targetId: scene.id,
+      message: `Scene "${scene.id}" has endWord (${scene.anchor.endWord}) before startWord (${scene.anchor.startWord}).`,
+      fix: `Update anchor so endWord >= startWord.`,
+    });
+    return;
   }
+  if (wordCount !== undefined && scene.anchor.endWord >= wordCount) {
+    const maxIdx = Math.max(0, wordCount - 1);
+    warnings.push({
+      code: "SCENE_OUT_OF_BOUNDS",
+      severity: "warn",
+      targetId: scene.id,
+      message: `Scene "${scene.id}" ends at word ${scene.anchor.endWord}, but transcript has ${wordCount} words (0..${maxIdx}).`,
+      fix: `Clamp anchor.endWord to <= ${maxIdx}.`,
+    });
+  }
+}
 
-  const sortedScenes = state.scenes.toSorted((a, b) => a.anchor.startWord - b.anchor.startWord);
+function checkSceneItemDensity(
+  scene: Scene,
+  words: readonly PatchTranscriptWord[] | undefined,
+  warnings: PatchWarning[],
+): void {
+  const count = sceneItemCount(scene);
+  const dur = estimateSceneDurationSec(scene, words);
+  if (count >= 4 && dur !== null && dur < count * 0.35) {
+    warnings.push({
+      code: "SCENE_TOO_SHORT_FOR_ITEMS",
+      severity: "warn",
+      targetId: scene.id,
+      message: `Scene "${scene.id}" (${scene.component}) has ${count} items in ${dur.toFixed(2)}s (< ${(count * 0.35).toFixed(2)}s needed for staggered entrance).`,
+      fix: `Extend anchor.endWord or trim item count to <= ${Math.max(2, Math.floor(dur / 0.35))}.`,
+    });
+  }
+}
+
+function collectSceneBoundWarnings(
+  scenes: readonly Scene[],
+  words: readonly PatchTranscriptWord[] | undefined,
+  warnings: PatchWarning[],
+): void {
+  const wordCount = words?.length;
+  for (const scene of scenes) {
+    checkSceneWordBounds(scene, wordCount, warnings);
+    checkSceneItemDensity(scene, words, warnings);
+  }
+}
+
+function collectSceneOverlapWarnings(scenes: readonly Scene[], warnings: PatchWarning[]): void {
+  const sortedScenes = scenes.toSorted((a, b) => a.anchor.startWord - b.anchor.startWord);
   for (let i = 1; i < sortedScenes.length; i += 1) {
     const prev = sortedScenes[i - 1];
     const curr = sortedScenes[i];
@@ -214,9 +232,14 @@ export function collectPatchWarnings(state: PatchWorkdirState): PatchWarning[] {
       });
     }
   }
+}
 
+function collectSfxClusterWarnings(
+  sfxPlacements: PatchWorkdirState["sfxPlacements"],
+  warnings: PatchWarning[],
+): void {
   const seenSfxWords = new Map<number, string>();
-  for (const sfx of state.sfxPlacements) {
+  for (const sfx of sfxPlacements) {
     if (sfx.word === undefined) continue;
     const prevSound = seenSfxWords.get(sfx.word);
     if (prevSound) {
@@ -231,8 +254,10 @@ export function collectPatchWarnings(state: PatchWorkdirState): PatchWarning[] {
       seenSfxWords.set(sfx.word, sfx.soundId);
     }
   }
+}
 
-  for (const focus of state.screenPlan.focus) {
+function collectScreenFocusWarnings(screenPlan: ScreenPlan, warnings: PatchWarning[]): void {
+  for (const focus of screenPlan.focus) {
     if (focus.srcEnd <= focus.srcStart) {
       warnings.push({
         code: "SCREEN_FOCUS_INVALID_WINDOW",
@@ -243,8 +268,212 @@ export function collectPatchWarnings(state: PatchWorkdirState): PatchWarning[] {
       });
     }
   }
+}
 
+export function collectPatchWarnings(state: PatchWorkdirState): PatchWarning[] {
+  const warnings: PatchWarning[] = [];
+  collectSceneBoundWarnings(state.scenes, state.transcriptWords, warnings);
+  collectSceneOverlapWarnings(state.scenes, warnings);
+  collectSfxClusterWarnings(state.sfxPlacements, warnings);
+  collectScreenFocusWarnings(state.screenPlan, warnings);
   return warnings;
+}
+
+interface MutablePatchContext {
+  scenes: Scene[];
+  overrides: OverrideDoc;
+  sfxPlacements: z.infer<typeof ProductionSfxPlacementSchema>[];
+  screenPlan: ScreenPlan;
+  changes: PatchChangeRecord[];
+  dirtyFiles: { scenes: boolean; overrides: boolean; sfx: boolean; screenPlan: boolean };
+}
+
+function applyAddScene(
+  ctx: MutablePatchContext,
+  action: z.infer<typeof AddScenePatchActionSchema>,
+): void {
+  if (ctx.scenes.some((s) => s.id === action.scene.id)) {
+    throw new Error(`Duplicate scene id "${action.scene.id}" in addScene action.`);
+  }
+  validateSceneProps(action.scene);
+  ctx.scenes.push(action.scene);
+  ctx.dirtyFiles.scenes = true;
+  ctx.changes.push({
+    actionType: "addScene",
+    target: action.scene.id,
+    summary: `Added ${action.scene.component} (${action.scene.layout}) at words ${action.scene.anchor.startWord}..${action.scene.anchor.endWord}`,
+  });
+}
+
+function applyUpdateScene(
+  ctx: MutablePatchContext,
+  action: z.infer<typeof UpdateScenePatchActionSchema>,
+): void {
+  const idx = ctx.scenes.findIndex((s) => s.id === action.sceneId);
+  const existing = idx >= 0 ? ctx.scenes[idx] : undefined;
+  if (!existing) {
+    throw new Error(`Scene "${action.sceneId}" not found for updateScene.`);
+  }
+  const merged: Scene = SceneSchema.parse({
+    ...existing,
+    ...(action.anchor ? { anchor: action.anchor } : {}),
+    ...(action.layout ? { layout: action.layout } : {}),
+    ...(action.rationale !== undefined ? { rationale: action.rationale } : {}),
+    ...(action.props ? { props: { ...existing.props, ...action.props } } : {}),
+  });
+  validateSceneProps(merged);
+  ctx.scenes[idx] = merged;
+  ctx.dirtyFiles.scenes = true;
+  ctx.changes.push({
+    actionType: "updateScene",
+    target: action.sceneId,
+    summary: `Updated ${merged.component} ("${action.sceneId}")`,
+  });
+}
+
+function applyRemoveScene(
+  ctx: MutablePatchContext,
+  action: z.infer<typeof RemoveScenePatchActionSchema>,
+): void {
+  const idx = ctx.scenes.findIndex((s) => s.id === action.sceneId);
+  if (idx < 0) {
+    throw new Error(`Scene "${action.sceneId}" not found for removeScene.`);
+  }
+  ctx.scenes.splice(idx, 1);
+  ctx.dirtyFiles.scenes = true;
+  ctx.changes.push({
+    actionType: "removeScene",
+    target: action.sceneId,
+    summary: `Removed scene "${action.sceneId}"`,
+  });
+}
+
+function applySetTheme(
+  ctx: MutablePatchContext,
+  action: z.infer<typeof SetThemePatchActionSchema>,
+): void {
+  ctx.overrides = OverrideDocSchema.parse({
+    ...ctx.overrides,
+    theme: { ...ctx.overrides.theme, ...action.theme },
+  });
+  ctx.dirtyFiles.overrides = true;
+  ctx.changes.push({
+    actionType: "setTheme",
+    target: "overrides.theme",
+    summary: `Updated theme keys: ${Object.keys(action.theme).join(", ")}`,
+  });
+}
+
+function applySetCaptionTheme(
+  ctx: MutablePatchContext,
+  action: z.infer<typeof SetCaptionThemePatchActionSchema>,
+): void {
+  ctx.overrides = OverrideDocSchema.parse({
+    ...ctx.overrides,
+    captionTheme: action.captionTheme,
+  });
+  ctx.dirtyFiles.overrides = true;
+  ctx.changes.push({
+    actionType: "setCaptionTheme",
+    target: "overrides.captionTheme",
+    summary: `Set captionTheme to "${action.captionTheme}"`,
+  });
+}
+
+function applyAddSfx(
+  ctx: MutablePatchContext,
+  action: z.infer<typeof AddSfxPatchActionSchema>,
+): void {
+  ctx.sfxPlacements.push(action.placement);
+  ctx.dirtyFiles.sfx = true;
+  const wordSuffix = action.placement.word !== undefined ? ` at word ${action.placement.word}` : "";
+  ctx.changes.push({
+    actionType: "addSfx",
+    target: action.placement.soundId,
+    summary: `Added SFX "${action.placement.soundId}"${wordSuffix}`,
+  });
+}
+
+function applyRemoveSfx(
+  ctx: MutablePatchContext,
+  action: z.infer<typeof RemoveSfxPatchActionSchema>,
+): void {
+  const idx = ctx.sfxPlacements.findIndex(
+    (p) =>
+      p.soundId === action.soundId &&
+      (action.word === undefined || p.word === action.word) &&
+      (action.sceneId === undefined || p.sceneId === action.sceneId),
+  );
+  if (idx < 0) {
+    throw new Error(`SFX placement "${action.soundId}" not found for removeSfx.`);
+  }
+  ctx.sfxPlacements.splice(idx, 1);
+  ctx.dirtyFiles.sfx = true;
+  ctx.changes.push({
+    actionType: "removeSfx",
+    target: action.soundId,
+    summary: `Removed SFX "${action.soundId}"`,
+  });
+}
+
+function applyAddScreenFocus(
+  ctx: MutablePatchContext,
+  action: z.infer<typeof AddScreenFocusPatchActionSchema>,
+): void {
+  if (ctx.screenPlan.focus.some((f) => f.id === action.focus.id)) {
+    throw new Error(`Duplicate screen focus id "${action.focus.id}" in addScreenFocus.`);
+  }
+  ctx.screenPlan.focus.push(action.focus);
+  ctx.dirtyFiles.screenPlan = true;
+  ctx.changes.push({
+    actionType: "addScreenFocus",
+    target: action.focus.id,
+    summary: `Added screen focus "${action.focus.id}" (${action.focus.srcStart}s..${action.focus.srcEnd}s)`,
+  });
+}
+
+function applyRemoveScreenFocus(
+  ctx: MutablePatchContext,
+  action: z.infer<typeof RemoveScreenFocusPatchActionSchema>,
+): void {
+  const idx = ctx.screenPlan.focus.findIndex((f) => f.id === action.id);
+  if (idx < 0) {
+    throw new Error(`Screen focus "${action.id}" not found for removeScreenFocus.`);
+  }
+  ctx.screenPlan.focus.splice(idx, 1);
+  ctx.dirtyFiles.screenPlan = true;
+  ctx.changes.push({
+    actionType: "removeScreenFocus",
+    target: action.id,
+    summary: `Removed screen focus "${action.id}"`,
+  });
+}
+
+type PatchActionHandlerMap = {
+  [K in PatchAction["type"]]: (
+    ctx: MutablePatchContext,
+    action: Extract<PatchAction, { type: K }>,
+  ) => void;
+};
+
+const PATCH_ACTION_HANDLERS: PatchActionHandlerMap = {
+  addScene: applyAddScene,
+  updateScene: applyUpdateScene,
+  removeScene: applyRemoveScene,
+  setTheme: applySetTheme,
+  setCaptionTheme: applySetCaptionTheme,
+  addSfx: applyAddSfx,
+  removeSfx: applyRemoveSfx,
+  addScreenFocus: applyAddScreenFocus,
+  removeScreenFocus: applyRemoveScreenFocus,
+};
+
+function dispatchPatchAction(ctx: MutablePatchContext, action: PatchAction): void {
+  const handler = PATCH_ACTION_HANDLERS[action.type] as (
+    c: MutablePatchContext,
+    a: PatchAction,
+  ) => void;
+  handler(ctx, action);
 }
 
 /**
@@ -256,165 +485,31 @@ export function applyPatchActions(
   rawActions: unknown,
 ): ApplyPatchResult {
   const actions = PatchActionListSchema.parse(rawActions);
-  const scenes: Scene[] = structuredClone(initial.scenes);
-  let overrides: OverrideDoc = OverrideDocSchema.parse(structuredClone(initial.overrides));
-  const sfxPlacements = structuredClone(initial.sfxPlacements);
-  const screenPlan: ScreenPlan = ScreenPlanSchema.parse(structuredClone(initial.screenPlan));
-
-  const changes: PatchChangeRecord[] = [];
-  const dirtyFiles = { scenes: false, overrides: false, sfx: false, screenPlan: false };
+  const ctx: MutablePatchContext = {
+    scenes: structuredClone(initial.scenes),
+    overrides: OverrideDocSchema.parse(structuredClone(initial.overrides)),
+    sfxPlacements: structuredClone(initial.sfxPlacements),
+    screenPlan: ScreenPlanSchema.parse(structuredClone(initial.screenPlan)),
+    changes: [],
+    dirtyFiles: { scenes: false, overrides: false, sfx: false, screenPlan: false },
+  };
 
   for (const action of actions) {
-    switch (action.type) {
-      case "addScene": {
-        if (scenes.some((s) => s.id === action.scene.id)) {
-          throw new Error(`Duplicate scene id "${action.scene.id}" in addScene action.`);
-        }
-        validateSceneProps(action.scene);
-        scenes.push(action.scene);
-        dirtyFiles.scenes = true;
-        changes.push({
-          actionType: "addScene",
-          target: action.scene.id,
-          summary: `Added ${action.scene.component} (${action.scene.layout}) at words ${action.scene.anchor.startWord}..${action.scene.anchor.endWord}`,
-        });
-        break;
-      }
-      case "updateScene": {
-        const idx = scenes.findIndex((s) => s.id === action.sceneId);
-        if (idx < 0) {
-          throw new Error(`Scene "${action.sceneId}" not found for updateScene.`);
-        }
-        const existing = scenes[idx];
-        if (!existing) throw new Error(`Scene "${action.sceneId}" not found.`);
-        const merged: Scene = SceneSchema.parse({
-          ...existing,
-          ...(action.anchor ? { anchor: action.anchor } : {}),
-          ...(action.layout ? { layout: action.layout } : {}),
-          ...(action.rationale !== undefined ? { rationale: action.rationale } : {}),
-          ...(action.props ? { props: { ...existing.props, ...action.props } } : {}),
-        });
-        validateSceneProps(merged);
-        scenes[idx] = merged;
-        dirtyFiles.scenes = true;
-        changes.push({
-          actionType: "updateScene",
-          target: action.sceneId,
-          summary: `Updated ${merged.component} ("${action.sceneId}")`,
-        });
-        break;
-      }
-      case "removeScene": {
-        const idx = scenes.findIndex((s) => s.id === action.sceneId);
-        if (idx < 0) {
-          throw new Error(`Scene "${action.sceneId}" not found for removeScene.`);
-        }
-        scenes.splice(idx, 1);
-        dirtyFiles.scenes = true;
-        changes.push({
-          actionType: "removeScene",
-          target: action.sceneId,
-          summary: `Removed scene "${action.sceneId}"`,
-        });
-        break;
-      }
-      case "setTheme": {
-        overrides = OverrideDocSchema.parse({
-          ...overrides,
-          theme: { ...overrides.theme, ...action.theme },
-        });
-        dirtyFiles.overrides = true;
-        changes.push({
-          actionType: "setTheme",
-          target: "overrides.theme",
-          summary: `Updated theme keys: ${Object.keys(action.theme).join(", ")}`,
-        });
-        break;
-      }
-      case "setCaptionTheme": {
-        overrides = OverrideDocSchema.parse({
-          ...overrides,
-          captionTheme: action.captionTheme,
-        });
-        dirtyFiles.overrides = true;
-        changes.push({
-          actionType: "setCaptionTheme",
-          target: "overrides.captionTheme",
-          summary: `Set captionTheme to "${action.captionTheme}"`,
-        });
-        break;
-      }
-      case "addSfx": {
-        sfxPlacements.push(action.placement);
-        dirtyFiles.sfx = true;
-        changes.push({
-          actionType: "addSfx",
-          target: action.placement.soundId,
-          summary: `Added SFX "${action.placement.soundId}"${action.placement.word !== undefined ? ` at word ${action.placement.word}` : ""}`,
-        });
-        break;
-      }
-      case "removeSfx": {
-        const idx = sfxPlacements.findIndex(
-          (p) =>
-            p.soundId === action.soundId &&
-            (action.word === undefined || p.word === action.word) &&
-            (action.sceneId === undefined || p.sceneId === action.sceneId),
-        );
-        if (idx < 0) {
-          throw new Error(`SFX placement "${action.soundId}" not found for removeSfx.`);
-        }
-        sfxPlacements.splice(idx, 1);
-        dirtyFiles.sfx = true;
-        changes.push({
-          actionType: "removeSfx",
-          target: action.soundId,
-          summary: `Removed SFX "${action.soundId}"`,
-        });
-        break;
-      }
-      case "addScreenFocus": {
-        if (screenPlan.focus.some((f) => f.id === action.focus.id)) {
-          throw new Error(`Duplicate screen focus id "${action.focus.id}" in addScreenFocus.`);
-        }
-        screenPlan.focus.push(action.focus);
-        dirtyFiles.screenPlan = true;
-        changes.push({
-          actionType: "addScreenFocus",
-          target: action.focus.id,
-          summary: `Added screen focus "${action.focus.id}" (${action.focus.srcStart}s..${action.focus.srcEnd}s)`,
-        });
-        break;
-      }
-      case "removeScreenFocus": {
-        const idx = screenPlan.focus.findIndex((f) => f.id === action.id);
-        if (idx < 0) {
-          throw new Error(`Screen focus "${action.id}" not found for removeScreenFocus.`);
-        }
-        screenPlan.focus.splice(idx, 1);
-        dirtyFiles.screenPlan = true;
-        changes.push({
-          actionType: "removeScreenFocus",
-          target: action.id,
-          summary: `Removed screen focus "${action.id}"`,
-        });
-        break;
-      }
-      default: {
-        const exhaustive: never = action;
-        throw new Error(`Unhandled patch action: ${String(exhaustive)}`);
-      }
-    }
+    dispatchPatchAction(ctx, action);
   }
 
   const nextState: PatchWorkdirState = {
-    scenes,
-    overrides,
-    sfxPlacements,
-    screenPlan,
+    scenes: ctx.scenes,
+    overrides: ctx.overrides,
+    sfxPlacements: ctx.sfxPlacements,
+    screenPlan: ctx.screenPlan,
     transcriptWords: initial.transcriptWords,
   };
-  const warnings = collectPatchWarnings(nextState);
 
-  return { state: nextState, changes, warnings, dirtyFiles };
+  return {
+    state: nextState,
+    changes: ctx.changes,
+    warnings: collectPatchWarnings(nextState),
+    dirtyFiles: ctx.dirtyFiles,
+  };
 }

@@ -22,7 +22,7 @@ export interface MotionCheckResult {
   readonly errors?: readonly { readonly line: number; readonly message: string }[];
 }
 
-export function parseSoloIds(raw: string | undefined): string[] | undefined {
+function parseSoloIds(raw: string | undefined): string[] | undefined {
   if (!raw) return undefined;
   const ids = raw
     .split(",")

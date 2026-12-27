@@ -13,7 +13,7 @@ export interface RunTrackCommandOptions {
   readonly json?: boolean;
 }
 
-export function parseTrackPointArg(raw: string): TrackPoint2D {
+function parseTrackPointArg(raw: string): TrackPoint2D {
   const parts = raw.split(",").map((s) => Number.parseFloat(s.trim()));
   if (parts.length !== 2 || parts.some((n) => !Number.isFinite(n))) {
     throw new Error(`Invalid --point "${raw}". Expected x,y pixel coordinates (e.g. 640,360).`);

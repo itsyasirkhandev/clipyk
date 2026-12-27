@@ -1,6 +1,22 @@
 import { describe, expect, test } from "vite-plus/test";
 import { estimateRigidMotion2D, trackPointsInGrayFrames } from "./point-tracker";
 
+function sampleBlobPixel(
+  x: number,
+  y: number,
+  blobs: ReadonlyArray<{ cx: number; cy: number; radius: number }>,
+): number {
+  let val = 20;
+  for (const b of blobs) {
+    const dx = x - b.cx;
+    const dy = y - b.cy;
+    if (dx * dx + dy * dy < b.radius * b.radius) {
+      val = ((Math.floor(dx / 2) + Math.floor(dy / 2)) & 1) === 0 ? 235 : 65;
+    }
+  }
+  return val;
+}
+
 function makeTexturedFrame(
   width: number,
   height: number,
@@ -9,17 +25,7 @@ function makeTexturedFrame(
   const frame = new Uint8Array(width * height);
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {
-      let val = 20;
-      for (const b of blobs) {
-        const dx = x - b.cx;
-        const dy = y - b.cy;
-        const d2 = dx * dx + dy * dy;
-        if (d2 < b.radius * b.radius) {
-          // Deterministic high-contrast checkerboard texture inside the blob
-          val = ((Math.floor(dx / 2) + Math.floor(dy / 2)) & 1) === 0 ? 235 : 65;
-        }
-      }
-      frame[y * width + x] = val;
+      frame[y * width + x] = sampleBlobPixel(x, y, blobs);
     }
   }
   return frame;
