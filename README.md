@@ -40,7 +40,7 @@ Author full narrated developer explainers and custom motion graphics with concep
 
 ![Multi-layout dark-themed developer video graphics cycling through slope chart, radar, streaming velocity gauge, bubble matrix, lollipop plot, timeline, and traffic Sankey with PR diff](./docs/site/assets/frontier-ai-2026-demo.gif)
 
-Full 3m 40s narrated 720p MP4: [`docs/site/assets/frontier-ai-2026-demo.mp4`](./docs/site/assets/frontier-ai-2026-demo.mp4). Follow [`.agents/skills/developer-video-graphics/SKILL.md`](./.agents/skills/developer-video-graphics/SKILL.md) for visual taste, color tokens, and layout diversity, and [`.agents/skills/custom-video-graphics/SKILL.md`](./.agents/skills/custom-video-graphics/SKILL.md) for the TypeScript renderer and FFmpeg pipe workflow.
+Full 3m 40s narrated 720p MP4: [`docs/site/assets/frontier-ai-2026-demo.mp4`](./docs/site/assets/frontier-ai-2026-demo.mp4). Follow [`.agents/skills/video-graphics-and-editing-taste/SKILL.md`](./.agents/skills/video-graphics-and-editing-taste/SKILL.md) for visual taste, color tokens, and layout diversity, and [`.agents/skills/custom-video-graphics/SKILL.md`](./.agents/skills/custom-video-graphics/SKILL.md) for the TypeScript renderer and FFmpeg pipe workflow.
 
 ### 2. Custom benchmark animations (`takumi-js` + `yoga-layout` + `@napi-rs/canvas` + `@napi-rs/webcodecs`)
 
@@ -95,7 +95,7 @@ Setup also detects a logged-in [Google Antigravity](https://antigravity.google) 
 
 ### Use with AI coding agents (global skills)
 
-Install the 4 creator-facing skills (`produce-video`, `custom-video-graphics`, `developer-video-graphics`, `isometric-story-diagram`) globally so Claude Code, Codex, Gemini CLI, Cursor, Windsurf, OpenCode, or Antigravity know how to drive `clipyk` (`ve`), run feedback loops, and design unique graphics from any folder:
+Install the 4 creator-facing skills (`produce-video`, `custom-video-graphics`, `video-graphics-and-editing-taste`, `isometric-story-diagram`) globally so Claude Code, Codex, Gemini CLI, Cursor, Windsurf, OpenCode, or Antigravity know how to drive `clipyk` (`ve`), run feedback loops, and design unique graphics from any folder:
 
 ```sh
 # Built-in interactive installer (works offline from the npm package)
@@ -105,7 +105,7 @@ clipyk skills
 npx skills add itsyasirkhandev/clipyk -g \
   --skill produce-video \
   --skill custom-video-graphics \
-  --skill developer-video-graphics \
+  --skill video-graphics-and-editing-taste \
   --skill isometric-story-diagram
 ```
 

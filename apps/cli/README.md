@@ -26,7 +26,7 @@ clipyk doctor
 
 ## Use with AI coding agents
 
-Install the 4 creator-facing skills (`produce-video`, `custom-video-graphics`, `developer-video-graphics`, `isometric-story-diagram`) globally so Claude Code, Codex, Gemini CLI, Cursor, Windsurf, OpenCode, or Antigravity can drive `clipyk` (`ve`), run feedback loops, and design unique graphics from any directory:
+Install the 4 creator-facing skills (`produce-video`, `custom-video-graphics`, `video-graphics-and-editing-taste`, `isometric-story-diagram`) globally so Claude Code, Codex, Gemini CLI, Cursor, Windsurf, OpenCode, or Antigravity can drive `clipyk` (`ve`), run feedback loops, and design unique graphics from any directory:
 
 ```sh
 # Built-in interactive installer (works offline from this npm package)
@@ -40,7 +40,7 @@ clipyk skills -y
 npx skills add itsyasirkhandev/clipyk -g \
   --skill produce-video \
   --skill custom-video-graphics \
-  --skill developer-video-graphics \
+  --skill video-graphics-and-editing-taste \
   --skill isometric-story-diagram
 ```
 

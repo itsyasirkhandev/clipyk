@@ -20,7 +20,7 @@ console.log(`prepack: copied ${src} → ${dest}`);
 const creatorSkills = [
   "produce-video",
   "custom-video-graphics",
-  "developer-video-graphics",
+  "video-graphics-and-editing-taste",
   "isometric-story-diagram",
 ];
 const skillsSrcRoot = join(here, "..", "..", "..", ".agents", "skills");

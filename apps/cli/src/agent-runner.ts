@@ -215,7 +215,7 @@ function buildOptionalAgentTasks(brief: AgentWorkflowBrief): string[] {
     ],
     [
       brief.graphics,
-      "- Plan editorial scenes & bespoke AI graphics: inspect `ve schema scenes --json`, load the `custom-video-graphics` and `developer-video-graphics` skills for custom `@clipyk/renderer` / `ve diagram` / `ve motion` renders and `ve iconify` official brand logos, and author `scenes.json`.",
+      "- Plan editorial scenes & bespoke AI graphics: inspect `ve schema scenes --json`, load the `custom-video-graphics` and `video-graphics-and-editing-taste` skills for custom `@clipyk/renderer` / `ve diagram` / `ve motion` renders and `ve iconify` official brand logos, and author `scenes.json`.",
     ],
     [
       Boolean(brief.sfx),
@@ -264,7 +264,7 @@ function buildAgentWorkflowPrompt(brief: AgentWorkflowBrief, briefPath: string):
     ...metadataLines,
     "",
     "## Workflow Steps",
-    "1. Load the installed `produce-video` skill (plus `custom-video-graphics`, `developer-video-graphics`, and `isometric-story-diagram` when creating graphics).",
+    "1. Load the installed `produce-video` skill (plus `custom-video-graphics`, `video-graphics-and-editing-taste`, and `isometric-story-diagram` when creating graphics).",
     `2. Load creator taste memory if present: \`ve memory context --topic ${shellQuote(brief.intent ?? basename(brief.inputPath))} --json\`.`,
     `3. Run deterministic transcription & cut analysis: \`${transcribeCmd}\`.`,
     "4. Repair/transliterate ASR words against `<workdir>/transcript.asr.json` using timestamp-locked span edits (`transcript.edited.json`) and write cut decisions (`cuts.json`).",
