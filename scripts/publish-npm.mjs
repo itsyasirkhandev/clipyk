@@ -54,7 +54,7 @@ const REQUIRED_CLI_PATHS = [
   "skills/produce-video/SKILL.md",
   "skills/produce-video/references/agent-workflow.md",
   "skills/custom-video-graphics/SKILL.md",
-  "skills/developer-video-graphics/SKILL.md",
+  "skills/video-graphics-and-editing-taste/SKILL.md",
   "skills/isometric-story-diagram/SKILL.md",
 ];
 

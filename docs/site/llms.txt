@@ -12,7 +12,7 @@
 - Do **not** clone the monorepo to produce or edit videos. Install the published `clipyk` CLI globally.
 - Only clone `https://github.com/itsyasirkhandev/clipyk` if the user wants to modify or contribute to clipyk itself (see `AGENTS.md`).
 - Use the `@clipyk-cli/*` npm scope in external/standalone scripts (`@clipyk-cli/core`, `@clipyk-cli/scenes`, `@clipyk-cli/renderer`). The `@clipyk/*` scope is internal to the monorepo workspace.
-- Install only the 4 creator-facing skills (`produce-video`, `custom-video-graphics`, `developer-video-graphics`, `isometric-story-diagram`). Skip maintainer-only `verify-clipyk`.
+- Install only the 4 creator-facing skills (`produce-video`, `custom-video-graphics`, `video-graphics-and-editing-taste`, `isometric-story-diagram`). Skip maintainer-only `verify-clipyk`.
 - Pass `--no-llm` when you (the agent) author transcripts, cuts, scenes, screen plans, or chapters directly. The CLI executes deterministic media steps with zero internal LLM calls.
 
 ## Quick setup (from scratch)
@@ -39,7 +39,7 @@ Alternative skill install via `skills.sh` (works even before installing `clipyk`
 npx skills add itsyasirkhandev/clipyk -g \
   --skill produce-video \
   --skill custom-video-graphics \
-  --skill developer-video-graphics \
+  --skill video-graphics-and-editing-taste \
   --skill isometric-story-diagram
 ```
 
@@ -71,7 +71,7 @@ Read the relevant skill before executing its workflow:
 - [produce-video](https://raw.githubusercontent.com/itsyasirkhandev/clipyk/main/.agents/skills/produce-video/SKILL.md) — Intake workflow, interactive options, media inspection, and end-to-end production loop
 - [agent-workflow.md (produce-video reference)](https://raw.githubusercontent.com/itsyasirkhandev/clipyk/main/.agents/skills/produce-video/references/agent-workflow.md) — Full `--no-llm` agent-as-the-LLM guide and flag/schema mapping
 - [custom-video-graphics](https://raw.githubusercontent.com/itsyasirkhandev/clipyk/main/.agents/skills/custom-video-graphics/SKILL.md) — Custom 2D/3D animations using `takumi-js`, `@napi-rs/canvas`, `@chenglou/pretext`, `yoga-layout`, `@clipyk-cli/renderer` studio engines, and FFmpeg
-- [developer-video-graphics](https://raw.githubusercontent.com/itsyasirkhandev/clipyk/main/.agents/skills/developer-video-graphics/SKILL.md) — Obsidian/cobalt color system, typography, dimming, and anti-slop rules for technical explainers and benchmarks
+- [video-graphics-and-editing-taste](https://raw.githubusercontent.com/itsyasirkhandev/clipyk/main/.agents/skills/video-graphics-and-editing-taste/SKILL.md) — Obsidian/cobalt color system, typography, dimming, and anti-slop rules for technical explainers and benchmarks
 - [isometric-story-diagram](https://raw.githubusercontent.com/itsyasirkhandev/clipyk/main/.agents/skills/isometric-story-diagram/SKILL.md) — Story-driven animated 3D isometric system diagrams rendered with `ve diagram`
 
 ## Agent video workflow (`ve` + `--no-llm`)

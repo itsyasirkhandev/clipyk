@@ -687,7 +687,7 @@ Persist distilled video history, manual override diffs, AI-generated graphics, l
 
 ### `ve skills` (or `clipyk skills`)
 
-Install or update the 4 bundled creator-facing agent skills (`produce-video`, `custom-video-graphics`, `developer-video-graphics`, `isometric-story-diagram`) globally for coding agents (`~/.agents/skills` for Codex, Gemini CLI, OpenCode, and Antigravity, plus symlinks or copies for Claude Code, Cursor, and Windsurf). Writes a `~/.agents/skills/.clipyk-skills.json` version manifest so upgrades can be detected and re-applied cleanly:
+Install or update the 4 bundled creator-facing agent skills (`produce-video`, `custom-video-graphics`, `video-graphics-and-editing-taste`, `isometric-story-diagram`) globally for coding agents (`~/.agents/skills` for Codex, Gemini CLI, OpenCode, and Antigravity, plus symlinks or copies for Claude Code, Cursor, and Windsurf). Writes a `~/.agents/skills/.clipyk-skills.json` version manifest so upgrades can be detected and re-applied cleanly:
 
 - `-y, --yes`: install or update non-interactively (reuses previously selected agents if `.clipyk-skills.json` exists, otherwise defaults to `agents` and `claude-code`).
 - `--agent <ids...>`: target agent IDs (`agents`, `claude-code`, `cursor`, `windsurf`).

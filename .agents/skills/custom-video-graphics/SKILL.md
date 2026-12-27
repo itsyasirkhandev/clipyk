@@ -47,7 +47,7 @@ A self-contained workflow for designing, laying out, animating, and verifying cu
 
 ### 2. Establish Visual Grammar
 
-Read the sibling [`developer-video-graphics` skill](../developer-video-graphics/SKILL.md) first for the full visual taste, obsidian-and-cobalt color system, state-driven dimming, speaker safe zones, typography, motion restraint, and anti-slop rules.
+Read the sibling [`video-graphics-and-editing-taste` skill](../video-graphics-and-editing-taste/SKILL.md) first for the full visual taste, obsidian-and-cobalt color system, state-driven dimming, speaker safe zones, typography, motion restraint, and anti-slop rules.
 
 - **Canvas & surface**: Deep matte obsidian ground (`#090B10` to `#0B0D11`) with optional ultra-faint dot texture or subtle dark `drawMeshGradient` backdrop, keeping 80%+ of the frame neutral and reserving saturated accents for the single active focal subject.
 - **Hierarchy**: Direct human titles (no ALL-CAPS micro-kickers, no em dashes), open-space hero numerals, and tabular-aligned numbers so count-ups never jitter horizontally.

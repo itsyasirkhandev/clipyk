@@ -17,7 +17,7 @@ import { cancel, intro, isCancel, multiselect, outro } from "@clack/prompts";
 export const CREATOR_SKILLS = [
   "produce-video",
   "custom-video-graphics",
-  "developer-video-graphics",
+  "video-graphics-and-editing-taste",
   "isometric-story-diagram",
 ] as const;
 
