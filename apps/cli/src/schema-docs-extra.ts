@@ -109,7 +109,7 @@ export function buildCustomGraphicsSchemaDoc() {
       },
     ],
     workflow: [
-      "1. Read .agents/skills/custom-video-graphics/SKILL.md and developer-video-graphics/SKILL.md",
+      "1. Read .agents/skills/custom-video-graphics/SKILL.md and video-graphics-and-editing-taste/SKILL.md",
       "2. Author a deterministic renderFrame(frameIdx, ctx) script using @clipyk/renderer",
       "3. Inspect contact sheet + full-res stills (and --solo for overlays) before final MP4/ProRes render",
     ],
