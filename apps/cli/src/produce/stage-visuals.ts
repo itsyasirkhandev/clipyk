@@ -21,6 +21,8 @@ import {
   mezzanineScale,
   nastaliqFontFile,
   parseCubeLut,
+  resolveLutFilePath,
+  type BakedLutLayer,
   readCoverProvenance,
   resolveGradeToLook,
   scaleContentTimeline,
@@ -121,21 +123,25 @@ async function bakeCubeLutToWorkdir(
   gradeFromNote: string,
 ): Promise<{ path: string; hash: string } | undefined> {
   try {
-    if (basename(resolvedLook.lutRef) !== resolvedLook.lutRef) {
-      throw new Error(
-        `"${resolvedLook.lutRef}" is not a bare filename — LUTs live in ${join(CONFIG_DIR, "luts")}`,
-      );
+    const lutsRoot = join(CONFIG_DIR, "luts");
+    const bases: BakedLutLayer[] = [];
+    for (const layer of resolvedLook.layers) {
+      const lutPath = resolveLutFilePath(lutsRoot, layer.lutRef);
+      if (!lutPath) {
+        throw new Error(`"${layer.lutRef}" is not a safe relative .cube path inside ${lutsRoot}`);
+      }
+      bases.push({ lut: parseCubeLut(readFileSync(lutPath, "utf8")), intensity: layer.intensity });
     }
-    const lutPath = join(CONFIG_DIR, "luts", resolvedLook.lutRef);
     const cubeText = bakeCube({
-      base: parseCubeLut(readFileSync(lutPath, "utf8")),
+      bases,
       params: resolvedLook.tweaks,
       intensity: resolvedLook.intensity,
     });
     const hash = lutHash(cubeText);
     const bakedPath = join(work, `grade-${hash}.cube`);
     await writeFile(bakedPath, cubeText);
-    console.log(`▸ color grade: LUT ${resolvedLook.lutRef}${gradeFromNote}`);
+    const label = resolvedLook.layers.map((l) => l.lutRef).join(" + ");
+    console.log(`▸ color grade: LUT ${label}${gradeFromNote}`);
     return { path: bakedPath, hash };
   } catch (err) {
     console.log(`⚠ color grade skipped — ${err instanceof Error ? err.message : String(err)}`);

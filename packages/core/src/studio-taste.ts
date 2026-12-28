@@ -21,7 +21,9 @@ export interface StudioTasteScanInput {
 
 function colorGradeLabelFromOverride(grade: OverrideDoc["colorGrade"]): string | undefined {
   if (grade === false) return "off";
-  return grade ? (grade.preset ?? grade.lut) : undefined;
+  if (!grade) return undefined;
+  if (grade.layers && grade.layers.length > 0) return grade.layers.map((l) => l.lut).join("+");
+  return grade.preset ?? grade.lut;
 }
 
 function collectThemeOverrides(theme: OverrideDoc["theme"] | undefined): Record<string, string> {

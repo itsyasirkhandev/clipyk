@@ -3,13 +3,20 @@ import {
   gradeToSvgFilterSpec,
   resolveGradeToLook,
   type ColorGrade,
+  type ColorGradeLayer,
   type SvgGradeFilterSpec,
 } from "@clipyk/core/browser";
+
+export type LutSpaceFilter = "all" | "rec709" | "log" | "utility";
 
 export interface LutMenuItem {
   id: string;
   title: string;
   file: string;
+  pack?: string;
+  inputSpace?: "rec709" | "log" | "utility" | "unknown";
+  size?: number;
+  tags?: string[];
 }
 
 export interface LutMenu {
@@ -33,14 +40,30 @@ function extractGradeTweaks(current: ColorGrade | false | undefined): Partial<Co
   return tweaks;
 }
 
+export function hasLutGrade(grade: ColorGrade | null | undefined): boolean {
+  if (!grade) return false;
+  return grade.lut !== undefined || (grade.layers !== undefined && grade.layers.length > 0);
+}
+
+export function lutLayersOf(grade: ColorGrade | null | undefined): ColorGradeLayer[] {
+  if (!grade) return [];
+  if (grade.layers && grade.layers.length > 0) return grade.layers;
+  if (grade.lut !== undefined) return [{ lut: grade.lut, intensity: 1 }];
+  return [];
+}
+
+function primaryLutOf(grade: ColorGrade): string | undefined {
+  return grade.layers?.[0]?.lut ?? grade.lut;
+}
+
 export function gradeSourceValue(
   docGrade: ColorGrade | false | undefined,
   configGrade: ColorGrade | null,
 ): string {
   if (docGrade === false) return "off";
   if (docGrade === undefined) return configGrade !== null ? "default" : "off";
-  if (docGrade.lut !== undefined) return `lut:${docGrade.lut}`;
-  return `preset:${docGrade.preset ?? ""}`;
+  const lut = primaryLutOf(docGrade);
+  return lut !== undefined ? `lut:${lut}` : `preset:${docGrade.preset ?? ""}`;
 }
 
 export function gradeForSource(
@@ -52,6 +75,64 @@ export function gradeForSource(
   const tweaks = extractGradeTweaks(current);
   if (value.startsWith("lut:")) return { lut: value.slice("lut:".length), ...tweaks };
   return { preset: value.slice("preset:".length), ...tweaks };
+}
+
+export function addLutLayer(current: ColorGrade, lutFile: string): ColorGrade {
+  const existing = lutLayersOf(current);
+  if (existing.length >= 3) return current;
+  const tweaks = extractGradeTweaks(current);
+  const nextLayers: ColorGradeLayer[] = [
+    ...existing,
+    { lut: lutFile, intensity: existing.length === 0 ? 1 : 0.5 },
+  ];
+  return { layers: nextLayers, ...tweaks };
+}
+
+export function updateLutLayer(
+  current: ColorGrade,
+  index: number,
+  patch: Partial<ColorGradeLayer>,
+): ColorGrade {
+  const existing = lutLayersOf(current);
+  if (index < 0 || index >= existing.length) return current;
+  const tweaks = extractGradeTweaks(current);
+  const nextLayers = existing.map((layer, i) => (i === index ? { ...layer, ...patch } : layer));
+  if (nextLayers.length === 1 && (nextLayers[0]!.intensity ?? 1) === 1) {
+    return { lut: nextLayers[0]!.lut, ...tweaks };
+  }
+  return { layers: nextLayers, ...tweaks };
+}
+
+export function removeLutLayer(current: ColorGrade, index: number): ColorGrade {
+  const existing = lutLayersOf(current);
+  const nextLayers = existing.filter((_, i) => i !== index);
+  if (nextLayers.length === 0) return current;
+  const tweaks = extractGradeTweaks(current);
+  if (nextLayers.length === 1) {
+    return { lut: nextLayers[0]!.lut, ...tweaks };
+  }
+  return { layers: nextLayers, ...tweaks };
+}
+
+export function filterLutItems(
+  items: readonly LutMenuItem[],
+  space: LutSpaceFilter,
+): LutMenuItem[] {
+  if (space === "all") return [...items];
+  return items.filter((item) => (item.inputSpace ?? "unknown") === space);
+}
+
+export function groupLutsByPack(
+  items: readonly LutMenuItem[],
+): Array<{ pack: string; items: LutMenuItem[] }> {
+  const groups = new Map<string, LutMenuItem[]>();
+  for (const item of items) {
+    const pack = item.pack ?? "default";
+    const list = groups.get(pack) ?? [];
+    list.push(item);
+    groups.set(pack, list);
+  }
+  return [...groups.entries()].map(([pack, groupItems]) => ({ pack, items: groupItems }));
 }
 
 export function effectiveGrade(
@@ -85,16 +166,19 @@ export function gradeSliderState(grade: ColorGrade): {
 }
 
 export function configGradeName(configGrade: ColorGrade): string {
+  if (configGrade.layers && configGrade.layers.length > 0) {
+    return `LUT stack (${configGrade.layers.length})`;
+  }
   return configGrade.lut !== undefined ? `LUT ${configGrade.lut}` : (configGrade.preset ?? "grade");
 }
 
 export function liveGradeSpec(
   docGrade: ColorGrade | false | undefined,
   bakedSpec: SvgGradeFilterSpec | undefined,
+  lutPreviewSpec?: SvgGradeFilterSpec,
 ): SvgGradeFilterSpec | undefined {
   if (docGrade === false) return undefined;
-  if (docGrade === undefined) return bakedSpec;
-  if (docGrade.lut !== undefined) return undefined;
+  if (docGrade === undefined) return lutPreviewSpec ?? bakedSpec;
   const resolved = resolveGradeToLook(docGrade);
-  return resolved.kind === "preset" ? gradeToSvgFilterSpec(resolved) : undefined;
+  return resolved.kind === "preset" ? gradeToSvgFilterSpec(resolved) : lutPreviewSpec;
 }

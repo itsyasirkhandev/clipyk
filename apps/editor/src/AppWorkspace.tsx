@@ -551,6 +551,7 @@ const AppSidebarColumn: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
           sfxLibrary={sfxLibrary}
           sfxEnabled={sfxPlan.sfx !== null}
           lutMenu={lutMenu}
+          onLutMenuChange={s.setLutMenu}
           deletedScenes={ghostCues}
           addedSkipped={addedSkipped}
           onEditGraphic={openGraphicEditor}

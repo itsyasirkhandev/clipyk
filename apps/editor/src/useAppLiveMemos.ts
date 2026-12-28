@@ -33,9 +33,11 @@ import {
   type TimeMap,
   type Word,
 } from "@clipyk/core/browser";
+import type { SvgGradeFilterSpec } from "@clipyk/core/browser";
 import { addedSkippedRows, previewBaseCues, previewDropCovered } from "./addedGraphics";
 import { rebuildCaptionTrack, type LiveCaptionTrack } from "./liveCaptionTrack";
-import { liveGradeSpec } from "./colorPanel";
+import { effectiveGrade, liveGradeSpec } from "./colorPanel";
+import { useLutPreviewSpec } from "./useLutPreview";
 import {
   droppedEditNotices,
   droppedHideNotices,
@@ -220,6 +222,7 @@ function buildBaseLiveProductionWithSplits(args: {
   graphicPreview: AppBaseState["graphicPreview"];
   elementPreview?: AppBaseState["elementPreview"];
   appliedCaptionLines: CaptionLine[];
+  lutPreviewSpec?: SvgGradeFilterSpec;
 }) {
   const {
     renderProps,
@@ -231,6 +234,7 @@ function buildBaseLiveProductionWithSplits(args: {
     graphicPreview,
     elementPreview,
     appliedCaptionLines,
+    lutPreviewSpec,
   } = args;
   const { cues, postCarveSplits, previewBase, addedSkipped } = buildMergedBaseCues(
     renderProps,
@@ -250,7 +254,7 @@ function buildBaseLiveProductionWithSplits(args: {
     captionTheme: effectiveCaptionTheme,
     captionsHidden: renderProps.captionsHiddenByFlag === true || doc.captionsHidden === true,
     graphicsHidden: doc.graphicsHidden === true,
-    colorGrade: liveGradeSpec(doc.colorGrade, renderProps.colorGrade),
+    colorGrade: liveGradeSpec(doc.colorGrade, renderProps.colorGrade, lutPreviewSpec),
     frameStyle: resolveFrameStylePreview(doc),
     videoFileName:
       !renderProps.videoFileName || /^(?:https?|blob|data):/.test(renderProps.videoFileName)
@@ -453,6 +457,7 @@ function computeLiveRetimedProduction(args: {
   liveRecut: { oldMap: TimeMap; newMap: TimeMap } | null;
   cleanupCutlist: Segment[];
   transcriptDoc: AppBaseState["transcriptDoc"];
+  lutPreviewSpec?: SvgGradeFilterSpec;
 }) {
   const oldClockMap = safeSpansMap(args.renderProps.spans);
   const carvedRanges = collectKeptAndDismissedRanges(args.cleanupCutlist, args.doc.cleanup);
@@ -540,6 +545,12 @@ export function useAppLiveMemos(
     return previewClockMappers(liveRecut, { identityToSource });
   }, [liveRecut, renderProps]);
 
+  const activeEffGrade = useMemo(
+    () => effectiveGrade(edits.doc.colorGrade, b.lutMenu.configGrade),
+    [edits.doc.colorGrade, b.lutMenu.configGrade],
+  );
+  const lutPreviewSpec = useLutPreviewSpec(activeEffGrade);
+
   const liveRetimed = useMemo(() => {
     if (!renderProps) return null;
     return computeLiveRetimedProduction({
@@ -555,6 +566,7 @@ export function useAppLiveMemos(
       liveRecut,
       cleanupCutlist,
       transcriptDoc,
+      lutPreviewSpec,
     });
   }, [
     renderProps,
@@ -569,6 +581,7 @@ export function useAppLiveMemos(
     liveRecut,
     cleanupCutlist,
     transcriptDoc,
+    lutPreviewSpec,
   ]);
   const live = liveRetimed === null ? null : liveRetimed.props;
   const liveTranscript = liveRetimed?.transcript;

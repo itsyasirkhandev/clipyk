@@ -1,5 +1,6 @@
 import { z } from "zod/v4";
 import { CAPTION_THEME_IDS } from "./captions";
+import { ColorGradeSchema } from "./color-grade";
 import { type OverrideDoc, OverrideDocSchema } from "./overrides-doc-schema";
 import { SCENE_REGISTRY } from "./scene-registry";
 import {
@@ -46,6 +47,11 @@ export const SetCaptionThemePatchActionSchema = z.object({
   captionTheme: CaptionThemeEnumSchema,
 });
 
+export const SetColorGradePatchActionSchema = z.object({
+  type: z.literal("setColorGrade"),
+  colorGrade: z.union([ColorGradeSchema, z.literal(false)]),
+});
+
 export const AddSfxPatchActionSchema = z.object({
   type: z.literal("addSfx"),
   placement: ProductionSfxPlacementSchema,
@@ -74,6 +80,7 @@ export const PatchActionSchema = z.discriminatedUnion("type", [
   RemoveScenePatchActionSchema,
   SetThemePatchActionSchema,
   SetCaptionThemePatchActionSchema,
+  SetColorGradePatchActionSchema,
   AddSfxPatchActionSchema,
   RemoveSfxPatchActionSchema,
   AddScreenFocusPatchActionSchema,
@@ -380,6 +387,31 @@ function applySetCaptionTheme(
   });
 }
 
+function summarizeColorGrade(
+  grade: z.infer<typeof SetColorGradePatchActionSchema>["colorGrade"],
+): string {
+  if (grade === false) return "off";
+  if (grade.preset) return `preset "${grade.preset}"`;
+  if (grade.layers) return `LUT stack (${grade.layers.map((l) => l.lut).join(" + ")})`;
+  return `LUT "${grade.lut ?? ""}"`;
+}
+
+function applySetColorGrade(
+  ctx: MutablePatchContext,
+  action: z.infer<typeof SetColorGradePatchActionSchema>,
+): void {
+  ctx.overrides = OverrideDocSchema.parse({
+    ...ctx.overrides,
+    colorGrade: action.colorGrade,
+  });
+  ctx.dirtyFiles.overrides = true;
+  ctx.changes.push({
+    actionType: "setColorGrade",
+    target: "overrides.colorGrade",
+    summary: `Set colorGrade to ${summarizeColorGrade(action.colorGrade)}`,
+  });
+}
+
 function applyAddSfx(
   ctx: MutablePatchContext,
   action: z.infer<typeof AddSfxPatchActionSchema>,
@@ -462,6 +494,7 @@ const PATCH_ACTION_HANDLERS: PatchActionHandlerMap = {
   removeScene: applyRemoveScene,
   setTheme: applySetTheme,
   setCaptionTheme: applySetCaptionTheme,
+  setColorGrade: applySetColorGrade,
   addSfx: applyAddSfx,
   removeSfx: applyRemoveSfx,
   addScreenFocus: applyAddScreenFocus,

@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import {
   CAPTION_THEME_IDS,
   CaptionThemeIdSchema,
@@ -16,10 +16,19 @@ import {
   GRADE_PRESET_IDS,
   configGradeName,
   effectiveGrade,
+  filterLutItems,
+  hasLutGrade,
   gradeForSource,
   gradeSliderState,
   gradeSourceValue,
+  type LutSpaceFilter,
 } from "./colorPanel";
+import {
+  LutImportButton,
+  LutLayerStack,
+  LutSelectOptions,
+  LutSpaceTabs,
+} from "./InspectorLutControls";
 import { FontCombobox } from "./FontCombobox";
 import {
   button,
@@ -163,106 +172,112 @@ const ProjectRelightSection: React.FC<{
   );
 };
 
+const ProjectColorGradeSliders: React.FC<{
+  sliders: ReturnType<typeof gradeSliderState>;
+  onSlide: (field: string, v: number) => void;
+}> = ({ sliders, onSlide }) => (
+  <>
+    <GradeSlider
+      id="intensity"
+      value={sliders.intensity}
+      min={0}
+      max={1}
+      step={0.01}
+      onCommit={(v) => onSlide("intensity", v)}
+    />
+    <GradeSlider
+      id="exposure"
+      value={sliders.exposure}
+      min={-2}
+      max={2}
+      step={0.05}
+      onCommit={(v) => onSlide("exposure", v)}
+    />
+    <GradeSlider
+      id="temperature"
+      value={sliders.temperature}
+      min={-100}
+      max={100}
+      step={1}
+      onCommit={(v) => onSlide("temperature", v)}
+    />
+    <GradeSlider
+      id="saturation"
+      value={sliders.saturation}
+      min={0}
+      max={2}
+      step={0.01}
+      onCommit={(v) => onSlide("saturation", v)}
+    />
+    <GradeSlider
+      id="contrast"
+      value={sliders.contrast}
+      min={0}
+      max={2}
+      step={0.01}
+      onCommit={(v) => onSlide("contrast", v)}
+    />
+  </>
+);
+
 const ProjectColorGradeSection: React.FC<{
   edits: InspectorProps["edits"];
   lutMenu: NonNullable<InspectorProps["lutMenu"]>;
-}> = ({ edits, lutMenu }) => (
-  <>
-    {(() => {
-      const docGrade = edits.doc.colorGrade;
-      const eff = effectiveGrade(docGrade, lutMenu.configGrade);
-      const slide = (field: string, v: number): void => {
-        if (eff === null) return;
-        edits.setColorGrade({ ...eff, [field]: v }, `colorGrade:${field}`);
-      };
-
-      const sliders = eff === null ? null : gradeSliderState(eff);
-      return (
-        <div style={section} data-testid="color-section">
-          <span style={label}>Color</span>
-          <select
-            aria-label="Color grade"
-            data-testid="grade-source"
-            style={numberInput}
-            value={gradeSourceValue(docGrade, lutMenu.configGrade)}
-            onChange={(e) => edits.setColorGrade(gradeForSource(e.target.value, docGrade))}
-          >
-            <option value="off">Off</option>
-            {lutMenu.configGrade !== null ? (
-              <option value="default">Default ({configGradeName(lutMenu.configGrade)})</option>
-            ) : null}
-            {GRADE_PRESET_IDS.map((id) => (
-              <option key={id} value={`preset:${id}`}>
-                {id}
-              </option>
-            ))}
-            {lutMenu.items.map((l) => (
-              <option key={l.file} value={`lut:${l.file}`}>
-                {l.title} (.cube)
-              </option>
-            ))}
-          </select>
-          {eff !== null && eff.lut !== undefined ? (
-            <div data-testid="grade-lut-note" style={{ fontSize: 12, color: "#9A9AA3" }}>
-              LUT grades apply on the next render; the preview stays ungraded.
+  onLutMenuChange?: InspectorProps["onLutMenuChange"];
+}> = ({ edits, lutMenu, onLutMenuChange }) => {
+  const [spaceFilter, setSpaceFilter] = useState<LutSpaceFilter>("all");
+  const docGrade = edits.doc.colorGrade;
+  const eff = effectiveGrade(docGrade, lutMenu.configGrade);
+  const slide = (field: string, v: number): void => {
+    if (eff === null) return;
+    edits.setColorGrade({ ...eff, [field]: v }, `colorGrade:${field}`);
+  };
+  const sliders = eff === null ? null : gradeSliderState(eff);
+  const visibleLuts = filterLutItems(lutMenu.items, spaceFilter);
+  return (
+    <>
+      <div style={section} data-testid="color-section">
+        <span style={label}>Color</span>
+        <select
+          aria-label="Color grade"
+          data-testid="grade-source"
+          style={numberInput}
+          value={gradeSourceValue(docGrade, lutMenu.configGrade)}
+          onChange={(e) => edits.setColorGrade(gradeForSource(e.target.value, docGrade))}
+        >
+          <option value="off">Off</option>
+          {lutMenu.configGrade !== null ? (
+            <option value="default">Default ({configGradeName(lutMenu.configGrade)})</option>
+          ) : null}
+          {GRADE_PRESET_IDS.map((id) => (
+            <option key={id} value={`preset:${id}`}>
+              {id}
+            </option>
+          ))}
+          <LutSelectOptions items={visibleLuts} prefix="lut:" />
+        </select>
+        <LutSpaceTabs items={lutMenu.items} value={spaceFilter} onChange={setSpaceFilter} />
+        <LutImportButton edits={edits} onLutMenuChange={onLutMenuChange} />
+        {eff !== null && hasLutGrade(eff) ? (
+          <>
+            <LutLayerStack eff={eff} items={visibleLuts} edits={edits} />
+            <div data-testid="grade-lut-note" style={{ fontSize: 11, color: "#9A9AA3" }}>
+              Live preview approximates 3D LUTs; final render uses exact FFmpeg lut3d.
             </div>
-          ) : null}
-          {sliders !== null ? (
-            <>
-              <GradeSlider
-                id="intensity"
-                value={sliders.intensity}
-                min={0}
-                max={1}
-                step={0.01}
-                onCommit={(v) => slide("intensity", v)}
-              />
-              <GradeSlider
-                id="exposure"
-                value={sliders.exposure}
-                min={-2}
-                max={2}
-                step={0.05}
-                onCommit={(v) => slide("exposure", v)}
-              />
-              <GradeSlider
-                id="temperature"
-                value={sliders.temperature}
-                min={-100}
-                max={100}
-                step={1}
-                onCommit={(v) => slide("temperature", v)}
-              />
-              <GradeSlider
-                id="saturation"
-                value={sliders.saturation}
-                min={0}
-                max={2}
-                step={0.01}
-                onCommit={(v) => slide("saturation", v)}
-              />
-              <GradeSlider
-                id="contrast"
-                value={sliders.contrast}
-                min={0}
-                max={2}
-                step={0.01}
-                onCommit={(v) => slide("contrast", v)}
-              />
-            </>
-          ) : null}
-          {lutMenu.issues.length > 0 ? (
-            <div data-testid="grade-lut-issues" style={{ fontSize: 12, color: "#FFE14D" }}>
-              {lutMenu.issues.map((i) => `${i.file}: ${i.message}`).join(" · ")}
-            </div>
-          ) : null}
-        </div>
-      );
-    })()}
-    <ProjectRelightSection edits={edits} />
-    <BackgroundFrameSection edits={edits} />
-  </>
-);
+          </>
+        ) : null}
+        {sliders !== null ? <ProjectColorGradeSliders sliders={sliders} onSlide={slide} /> : null}
+        {lutMenu.issues.length > 0 ? (
+          <div data-testid="grade-lut-issues" style={{ fontSize: 12, color: "#FFE14D" }}>
+            {lutMenu.issues.map((i) => `${i.file}: ${i.message}`).join(" · ")}
+          </div>
+        ) : null}
+      </div>
+      <ProjectRelightSection edits={edits} />
+      <BackgroundFrameSection edits={edits} />
+    </>
+  );
+};
 
 const ProjectRedactionsSection: React.FC<{
   edits: InspectorProps["edits"];
@@ -538,6 +553,7 @@ export const ProjectInspectorView: React.FC<{ props: InspectorProps }> = ({ prop
     sfxEnabled = false,
     sfxLibrary = [],
     lutMenu = EMPTY_LUT_MENU,
+    onLutMenuChange,
     addedSkipped = [],
     sfxWordAtPlayhead = (): number | null => null,
     redactions = [],
@@ -581,7 +597,7 @@ export const ProjectInspectorView: React.FC<{ props: InspectorProps }> = ({ prop
           </div>
         ) : null}
       </div>
-      <ProjectColorGradeSection edits={edits} lutMenu={lutMenu} />
+      <ProjectColorGradeSection edits={edits} lutMenu={lutMenu} onLutMenuChange={onLutMenuChange} />
       <ProjectRedactionsSection
         edits={edits}
         redactions={redactions}

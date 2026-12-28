@@ -14,16 +14,14 @@ import {
   deleteUserSfxSound,
   updateUserSfxSound,
   imageSize,
-  loadConfig,
-  loadLutLibrary,
   type TimeMap,
   matchLibrary,
   overlayRematchSplit,
   overlayStagedFile,
-  resolveColorGrade,
   sniffImageFormat,
   type Word,
 } from "@clipyk/core";
+import { handleGetLuts, handlePostLutImport, handlePostLutPreview } from "./edit-routes-luts";
 import { NO_SUCH_LOGO_CANDIDATE } from "./logo-candidate-file";
 import { snapshotEntry, stageOverlayFiles } from "./overlays";
 import {
@@ -224,19 +222,6 @@ function handleGetSfxLibrary(ctx: EditContext, send: SendFn): void {
       packName: s.packName,
     })),
     issues: library.issues,
-  });
-}
-
-function handleGetLuts(ctx: EditContext, send: SendFn): void {
-  const library = (ctx.opts.loadLuts ?? loadLutLibrary)();
-  const configGrade = resolveColorGrade(
-    (ctx.opts.loadCfg ?? loadConfig)().colorGrade,
-    "config",
-  ).grade;
-  send(200, {
-    items: library.items.map((l) => ({ id: l.id, title: l.title, file: basename(l.path) })),
-    issues: library.issues,
-    configGrade: configGrade ?? null,
   });
 }
 
@@ -622,6 +607,8 @@ const MEDIA_ROUTES: Record<string, MediaHandler> = {
   "PATCH /api/sfx/library": (_ctx, req, _res, _url, send) => handlePatchSfxLibrary(req, send),
   "DELETE /api/sfx/library": (_ctx, _req, _res, url, send) => handleDeleteSfxLibrary(url, send),
   "GET /api/luts": (ctx, _req, _res, _url, send) => handleGetLuts(ctx, send),
+  "POST /api/luts/preview": (ctx, req, _res, _url, send) => handlePostLutPreview(ctx, req, send),
+  "POST /api/luts/import": (ctx, req, _res, _url, send) => handlePostLutImport(ctx, req, send),
   "GET /api/sfx/audio": (ctx, req, res, url, send) => handleGetSfxAudio(ctx, req, res, url, send),
   "GET /api/library": (ctx, _req, _res, _url, send) =>
     send(200, { entries: ctx.overlayLibrary().map(ctx.libraryEntryMeta) }),

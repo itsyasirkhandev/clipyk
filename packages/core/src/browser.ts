@@ -32,13 +32,17 @@ export { sceneStartSeconds } from "./assemble";
 // value exports add no new modules; only the functions the preview needs are
 // exposed, the `sceneStartSeconds` posture.
 export {
+  ColorGradeLayerSchema,
   GRADE_PRESETS,
   gradeToSvgFilterSpec,
+  parseCubeLut,
   resolveGradeToLook,
   type ColorGrade,
+  type ColorGradeLayer,
   type GradePresetId,
   type SvgGradeFilterSpec,
 } from "./color-grade";
+export { lutToSvgFilterSpec } from "./color-grade-analysis";
 export {
   parseRelightConfig,
   RELIGHT_PRESET_IDS,
