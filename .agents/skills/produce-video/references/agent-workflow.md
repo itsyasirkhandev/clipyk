@@ -44,6 +44,7 @@ Never pass `--produce`, `--choreograph-captions` (alone), or `--screen-taste` wi
 | **YouTube Chapters**              | Author `chapters.json`, pass `--chapters <path>`                                                                                                                                                 | `ChaptersFileSchema`                                |
 | **Cover Image & Headline**        | Pass `--cover <path>` (`--cover-style banner \| pill`), then refine headline/frame in seconds with `ve cover <workdir> --text "..." --at <sec>`                                                  | `ve cover --help`                                   |
 | **YouTube Metadata Pack**         | Write `<out>.youtube.md` (titles, description, timestamps, hashtags, tags) directly from the repaired transcript & chapters                                                                      | Markdown file                                       |
+| **3D `.cube` LUT Packs & Stacking** | Import `.zip`/folder/`.cube` packs via `ve luts import <source> --pack <name>`, query auto-tagged `Rec.709`/`LOG`/`Utility` LUTs via `ve luts list --json`, and stack up to 3 LUT `layers` via `ve patch` `setColorGrade` | `ve luts --help` / `ve schema patch --json` |
 
 ### Always pass these non-interactive flags on `produce`
 
@@ -95,7 +96,7 @@ Use what you observed in Step 0 to summarize the media and highlight recommended
    - **Local transcription** (omit `--groq`, uses `whisper-cli`) — offline, stays on machine
 6. **Optional Extras** (offer as a categorized multi-select or brief checklist; defaults are off unless noted):
    - **Captions & Language**: `--caption-theme` (`default`, `founder`, `punch`, `boxed`, `minimal`, `creator`), choreographed captions (`caption-choreography.json`), `--no-captions`, `--whisper-language` / `--whisper-translate`, `--speaker`, `--dictionary`, `--blooper-marker`
-   - **Look & Framing**: `--source-fit contain`, `--color-grade` (`talking-head`, `teal-orange`, `filmic-fade`, `cwa`, `punchy`, `mono`, or `.cube` LUT), `--no-jump-cuts`, `--no-zoom`, `--subject-tracking`, `--source-is-edited`
+   - **Look & Framing**: `--source-fit contain`, `--color-grade` (`talking-head`, `teal-orange`, `filmic-fade`, `cwa`, `punchy`, `mono`, or `.cube` LUT; import packs with `ve luts import` and stack up to 3 LUT `layers` via `ve patch` `setColorGrade`), `--no-jump-cuts`, `--no-zoom`, `--subject-tracking`, `--source-is-edited`
    - **Audio & SFX**: `--audio-enhance` (`off`, `clean`, `studio`), sound effects (`sfx-plan.json`, only when graphics/editorial planning is on)
    - **Privacy & Screen**: `--screen-plan`, `--redact` / `--redact-pii` (+ `--redact-style blur|pixelate|solid` and custom `--redact-text`)
    - **Cover, Clip & YouTube**: highlight clip (`--clip-window`, only when graphics/editorial planning is on), `--cover` (+ `--cover-style banner|pill`, `--cover-in-video`), YouTube metadata & chapters, `--watermark`

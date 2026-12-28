@@ -85,7 +85,7 @@ Present **all 5 agent-applicable Extras categories** from `produce-wizard-option
    - Cut flubbed takes on a spoken word (`--blooper-marker`)
 2. **Look & Framing**:
    - Show the whole frame instead of cropping (`--source-fit contain` — pre-recommended for landscape sources targeting `9:16`)
-   - Apply a color grade preset or `.cube` LUT (`--color-grade`: `talking-head`, `teal-orange`, `filmic-fade`, `cwa`, `punchy`, `mono`, or custom `.cube` LUT)
+   - Apply a color grade preset, `.cube` LUT pack, or stacked LUTs (`--color-grade`: `talking-head`, `teal-orange`, `filmic-fade`, `cwa`, `punchy`, `mono`, or `.cube` LUT from `~/.clipyk/luts`; import packs via `ve luts import` and stack up to 3 LUT layers via `ve patch` `setColorGrade`)
    - No punch-in zooms at cuts (`--no-jump-cuts` — pre-recommended for landscape sources)
    - Static camera / disable all auto zoom & idle push (`--no-zoom`)
    - Track subject per span: face vs screen (`--subject-tracking`)
@@ -112,7 +112,7 @@ Present **all 5 agent-applicable Extras categories** from `produce-wizard-option
 Mirror `produce-wizard.ts`'s follow-up prompts for any selected extra that needs a sub-choice or value:
 
 - **Caption theme** → `default` | `founder` | `punch` | `boxed` | `minimal` | `creator`
-- **Color grade** → `talking-head` | `teal-orange` | `filmic-fade` | `cwa` | `punchy` | `mono` | custom `.cube` LUT
+- **Color grade** → `talking-head` | `teal-orange` | `filmic-fade` | `cwa` | `punchy` | `mono` | custom `.cube` LUT (or stacked multi-LUT `layers` via `ve luts list --json` + `ve patch` `setColorGrade`)
 - **Speech audio enhancement** → `off` | `clean` | `studio`
 - **Sound design (`--sfx-plan`)** → `subtle` | `normal` | `meme`
 - **Redaction (`--redact` / `--redact-pii`)** → style (`blur` | `pixelate` | `solid`) + optional comma-separated literal text (`--redact-text`)
@@ -141,6 +141,7 @@ Mirror `produce-wizard.ts`'s follow-up prompts for any selected extra that needs
    - **Transcript repair / transliteration**: Anchor edits to `<workdir>/transcript.asr.json` using timestamp-locked span edits (`applyTranscriptSpanEdits` from `@clipyk/core`) so downstream word timestamps never drift.
    - **Cuts**: Review `cutCandidates` and write `cuts.json` if any cuts should be vetoed or kept.
    - **Captions / Graphics / SFX / Screen Plan / Chapters**: Inspect schemas first (`ve schema all --json` or individual topics: `scenes`, `caption-choreography`, `caption-themes`, `theme`, `sfx-plan`, `screen-plan`, `cuts`, `chapters`, `transcribe`) and fetch real brand logos via `ve iconify` + `ve iconify-fetch` (bare filenames beside the input video auto-stage into `side-images/` for both `ScreenshotFrame.src` and `TechBadge.logoUrl`). Validate screen cues with `ve screen-audit <input> --screen-plan screen-plan.json --strict`.
+   - **Color grading & `.cube` LUT packs**: If the user provides a `.cube` file, folder, or `.zip` pack, import it with `ve luts import <source> --pack <name> --json`. Query installed LUTs by pack, color space (`rec709`/`log`/`utility`), or auto-computed tag with `ve luts list --json`, and apply a single LUT or stack up to 3 LUT `layers` (e.g., a LOG-to-Rec.709 technical base + creative look at `0.5`–`0.7` blend) atomically via `ve patch <workdir> --actions patch.json --json` using `setColorGrade`.
    - **Graphic copy anti-slop rule**: Mirror the speaker's exact words and numbers on every card. Omit optional `TitleCard.sub` taglines unless they state a concrete fact spoken in the take, avoid generic slogan verbs ("bringing", "unlock", "elevate", "mission"), and resolve every `⚠ grounding:` warning before delivering the final render.
 4. **Render & deliver**:
    ```sh

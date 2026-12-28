@@ -4,7 +4,7 @@
 
 Requires Bun `>= 1.5` (pinned to `bun@1.5.0` via `packageManager` in `package.json`).
 
-``sh
+```sh
 bun run test                # bun test --parallel across the workspace — must be green before anything ships
 bun run typecheck           # bun check across every package, in parallel
 bun run lint                # vp lint across the workspace (0 warnings)
@@ -16,7 +16,7 @@ bun run check:fallow:audit  # dead code, duplication, and complexity audit on ch
 bun run check:react:changed # React Doctor check on changed files
 bun run fixture             # generates a synthetic test video
 bun run ve --help           # run the `ve` CLI from source (alias: `bun run clipyk`)
-``
+```
 
 ## AI Agent Video Editing Workflow (`ve`)
 
@@ -40,7 +40,7 @@ The CLI handles every **deterministic** media step with zero internal LLM calls 
    - Approve or veto candidate cuts in `cuts.json`.
    - If choreographing captions, inspect `ve schema caption-choreography --json` and author `caption-choreography.json` (pass via `--caption-choreography`).
    - Use targeted schema lookups instead of dumping every schema: `ve schema <ComponentName>` (e.g. `ve schema MetricChart`), `ve schema --find <term>` (repeatable 1-line field search), `ve schema patch`, `ve schema motion`, and `ve schema custom-graphics` (alongside `ve schema scenes|sfx-plan|screen-plan --json`).
-   - Apply incremental workdir edits atomically with `ve patch <workdir> --actions patch.json --json` (including `setColorGrade` for presets, single `.cube` LUTs, or up to 3 stacked LUT `layers`; discover/import packs via `ve luts list --json` and `ve luts import <zip|dir|file>`) (validates every action before writing and returns compact `changes` + semantic `warnings` for overlaps, out-of-bounds anchors, short lists, and clustered SFX).
+   - Apply incremental workdir edits atomically with `ve patch <workdir> --actions patch.json --json` (including `setColorGrade` for presets, single `.cube` LUTs, or up to 3 stacked LUT `layers`; discover/import packs via `ve luts list --json` and `ve luts import <source>`) (validates every action before writing and returns compact `changes` + semantic `warnings` for overlaps, out-of-bounds anchors, short lists, and clustered SFX).
    - Inspect reactive background contrast and audio energy via `ve signals <video> --region 0.1,0.75,0.8,0.2 --json` (`mediaLuminance`, `audioGain`, adaptive scrim recommendations), and track 2D screen/camera anchors via `ve track <video> --point x,y --json`.
    - Package or hand off a clean self-contained workdir with `ve pack <workdir>` (auto-prunes unreferenced/temp files into a `.clipyk` ZIP with SHA-256 manifest) and restore via `ve unpack <bundle.clipyk>`.
    - Author dark-mode animated isometric 3D technical diagrams and render them with `ve diagram <spec.json> -o diagram.mp4`. For story-driven 3D diagrams with Yoga HUD cards, chat bubbles, confidence meters, and state keyframes, read [`.agents/skills/isometric-story-diagram/SKILL.md`](./.agents/skills/isometric-story-diagram/SKILL.md) first.

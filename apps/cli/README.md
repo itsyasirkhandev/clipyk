@@ -84,8 +84,8 @@ clipyk analyze input.mp4
 ## What you get
 
 - **18 Zod-typed scene components:** `TitleCard`, `StatCard`, `RuleCard`, `StrikethroughReveal`, `BulletList`, `CodeCard`, `TerminalMock`, `KeyShortcut`, `TechBadge`, `ChatMock`, `IsometricDiagram`, `FlowDiagram`, `MetricChart`, `SplitCompare`, `ValidationChecklist`, `UploadProgress`, `ScreenshotFrame`, and `AnnotationSpotlight`.
-- **Direct-manipulation web editor (`clipyk edit`):** canvas handles, multi-lane timeline, cut marker chips with restore and retake dismissal, SFX diamond lane, live color grading and `.cube` LUTs, timestamp-locked transcript editing, spatial frame-pinned feedback, Cover/YouTube/Postiz panels, and standalone HTML export.
-- **Deterministic agent utilities (`ve`):** `ve skills`, `ve sync` (GCC-PHAT audio sync), `ve audio` (denoise, EQ, de-ess, EBU R128 loudness), `ve transcribe --groq --json`, `ve memory`, `ve schema`, `ve diagram`, `ve motion`, `ve iconify`, `ve screen-audit`, and `ve feedback`.
+- **Direct-manipulation web editor (`clipyk edit`):** canvas handles, multi-lane timeline, cut marker chips with restore and retake dismissal, SFX diamond lane, live color grading with `.cube` LUT packs, live preview, and up to 3 stacked LUT layers, timestamp-locked transcript editing, spatial frame-pinned feedback, Cover/YouTube/Postiz panels, and standalone HTML export.
+- **Deterministic agent utilities (`ve`):** `ve skills`, `ve sync` (GCC-PHAT audio sync), `ve audio` (denoise, EQ, de-ess, EBU R128 loudness), `ve transcribe --groq --json`, `ve luts` (pack import & auto-tagged lookup), `ve patch`, `ve memory`, `ve schema`, `ve diagram`, `ve motion`, `ve iconify`, `ve screen-audit`, and `ve feedback`.
 - **Captions and languages:** 5 themes (`default`, `founder`, `punch`, `boxed`, `minimal`), semantic phrase choreography (`--choreograph-captions`), timestamp-locked repairs, and RTL support (Urdu, Arabic, Hebrew).
 
 Full command reference: [docs/cli-commands.md](https://github.com/itsyasirkhandev/clipyk/blob/main/docs/cli-commands.md).

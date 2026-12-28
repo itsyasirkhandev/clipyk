@@ -10,9 +10,9 @@ This guide explains how an AI agent sets up `clipyk` in a fresh sandbox, invokes
 
 Run the agent setup script from the repository root:
 
-`sh
+```sh
 bash ./scripts/agent-setup.sh
-`
+```
 
 What it does:
 
@@ -31,20 +31,16 @@ What it does:
 
 When running `clipyk` from your own terminal, you can hand the **entire** editorial, custom AI graphics, `--no-llm` render, and post-render audit workflow to your installed coding CLI (`agy`, `claude`, `codex`, or `gemini`) so it uses your active subscription's latest model with zero hardcoded model slugs:
 
-``sh
+```sh
 ve produce input.mp4 --produce --intent "Explain our new architecture" --agent auto
-
 # Or target a specific coding CLI:
-
 ve produce input.mp4 --produce --agent antigravity
 ve produce input.mp4 --produce --agent claude-code
 ve produce input.mp4 --produce --agent codex
 ve produce input.mp4 --produce --agent gemini-cli
-
 # Stage BRIEF.json + PROMPT.md and print the command without spawning:
-
 ve produce input.mp4 --produce --agent auto --agent-prompt-only
-``
+```
 
 ---
 
@@ -52,24 +48,25 @@ ve produce input.mp4 --produce --agent auto --agent-prompt-only
 
 Never pass `--produce`, `--choreograph-captions` (alone), or `--screen-taste` without `--no-llm` when no external LLM key/CLI is configured. Instead, run deterministic CLI steps and supply agent-authored JSON files:
 
-| CLI LLM Feature                   | Agent Replacement (`--no-llm`)                                                                                                                                                                                                                                                                                           | Schema / Reference                                             |
-| :-------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------- |
-| **ASR Transcript Repair**         | Run `ve transcribe <input> --groq --json` (or local whisper), fix misspellings/proper nouns in `transcript.json`, pass `--transcript <path>`                                                                                                                                                                             | `transcript.json` (`words: [{ text, start, end }]`)            |
-| **Cut Review**                    | Inspect `cutCandidates` from `ve transcribe --json`, author `cuts.json` (`keep`/`cut` decisions), pass `--cuts <path>`                                                                                                                                                                                                   | `CutReviewFileSchema`                                          |
-| **Caption Choreography**          | Group kept words into semantic phrases (`hook` \| `body` \| `impact`) and set `emphasisScale` (`1.0`–`1.4`) by `"w<ms>"` (`Math.round(word.start * 1000)`), pass `--caption-choreography <path>`                                                                                                                         | `ve schema caption-choreography --json`                        |
-| **Motion Graphics & Title Cards** | Author `scenes.json` (`Scene[]`) anchored to transcript word indices (`startWord..endWord`), pass `--scenes <path>`                                                                                                                                                                                                      | `ve schema scenes --json`                                      |
-| **Sound Effects (SFX)**           | Inspect available bundled/user sounds, author `sfx-plan.json` (`level` + `placements`), pass `--sfx-plan <path>`                                                                                                                                                                                                         | `ve schema sfx-plan --json`                                    |
-| **Screen Focus & Redactions**     | Inspect `ve schema screen-plan --json`, author `screen-plan.json` (zooms, spotlights, PII/secret blur regions), pass `--screen-plan <path>`                                                                                                                                                                              | `ve schema screen-plan --json`                                 |
-| **Logos & Icons (Iconify)**       | Search Iconify via `ve iconify <query> --json` and download SVGs via `ve iconify-fetch <id> -o icon.svg` for `scenes.json`                                                                                                                                                                                               | `ve iconify --help`                                            |
-| **Highlight Clipping**            | Pick the strongest word range from `ve transcribe --json` and pass `--clip-window <start:end>` with `--no-llm`                                                                                                                                                                                                           | `--clip-window <start:end>`                                    |
-| **YouTube Chapters**              | Author `chapters.json`, pass `--chapters <path>`                                                                                                                                                                                                                                                                         | `ChaptersFileSchema`                                           |
-| **Cover Image & Headline**        | Pass `--cover <path>` (`--cover-style banner \| pill`), then refine headline/frame in seconds with `ve cover <workdir> --text "..." --at <sec>`                                                                                                                                                                          | `ve cover --help`                                              |
-| **YouTube Metadata Pack**         | Write `<out>.youtube.md` (titles, description, timestamps, hashtags, tags) directly from the repaired transcript & chapters                                                                                                                                                                                              | Markdown file                                                  |
-| **Targeted Schema Lookup**        | Query one component or search fields compactly (`ve schema MetricChart`, `ve schema --find spring`, `ve schema custom-graphics`) instead of dumping full JSON schemas                                                                                                                                                    | `ve schema <name> --find <term>`                               |
-| **Atomic Workdir Patches**        | Batch `addScene`/`updateScene`/`removeScene`/`setTheme`/`addSfx`/`addScreenFocus` atomically via `ve patch <workdir> --actions patch.json --json` (including `setColorGrade` for presets, single `.cube` LUTs, or up to 3 stacked LUT `layers`; discover/import packs via `ve luts list --json` and `ve luts import <zip | dir                                                            | file>`) with semantic warnings | `ve schema patch --json` |
-| **Reactive Signals & Tracking**   | Sample `mediaLuminance` + `audioGain` + adaptive scrims (`ve signals <video>`) and track 2D points/rigid motion (`ve track <video> --point x,y`)                                                                                                                                                                         | `ve signals` / `ve track`                                      |
-| **Portable Project Bundles**      | Pack a pruned, SHA-256-verified `.clipyk` archive (`ve pack <workdir>`) for sharing or moving between sandboxes, and restore via `ve unpack <bundle.clipyk>`                                                                                                                                                             | `ve pack` / `ve unpack`                                        |
-| **Layer-Solo Visual QA**          | Isolate named `.motion` elements (`id=<name>`) on a transparent checkerboard (`ve motion still                                                                                                                                                                                                                           | sheet <file> --solo <id> --checkerboard`) for 2-pass visual QA | `ve motion still               | sheet --solo`            |
+| CLI LLM Feature                   | Agent Replacement (`--no-llm`)                                                                                                                                                                   | Schema / Reference                                             |
+| :-------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------- |
+| **ASR Transcript Repair**         | Run `ve transcribe <input> --groq --json` (or local whisper), fix misspellings/proper nouns in `transcript.json`, pass `--transcript <path>`                                                     | `transcript.json` (`words: [{ text, start, end }]`)            |
+| **Cut Review**                    | Inspect `cutCandidates` from `ve transcribe --json`, author `cuts.json` (`keep`/`cut` decisions), pass `--cuts <path>`                                                                           | `CutReviewFileSchema`                                          |
+| **Caption Choreography**          | Group kept words into semantic phrases (`hook` \| `body` \| `impact`) and set `emphasisScale` (`1.0`–`1.4`) by `"w<ms>"` (`Math.round(word.start * 1000)`), pass `--caption-choreography <path>` | `ve schema caption-choreography --json`                        |
+| **Motion Graphics & Title Cards** | Author `scenes.json` (`Scene[]`) anchored to transcript word indices (`startWord..endWord`), pass `--scenes <path>`                                                                              | `ve schema scenes --json`                                      |
+| **Sound Effects (SFX)**           | Inspect available bundled/user sounds, author `sfx-plan.json` (`level` + `placements`), pass `--sfx-plan <path>`                                                                                 | `ve schema sfx-plan --json`                                    |
+| **Screen Focus & Redactions**     | Inspect `ve schema screen-plan --json`, author `screen-plan.json` (zooms, spotlights, PII/secret blur regions), pass `--screen-plan <path>`                                                      | `ve schema screen-plan --json`                                 |
+| **Logos & Icons (Iconify)**       | Search Iconify via `ve iconify <query> --json` and download SVGs via `ve iconify-fetch <id> -o icon.svg` for `scenes.json`                                                                       | `ve iconify --help`                                            |
+| **Highlight Clipping**            | Pick the strongest word range from `ve transcribe --json` and pass `--clip-window <start:end>` with `--no-llm`                                                                                   | `--clip-window <start:end>`                                    |
+| **YouTube Chapters**              | Author `chapters.json`, pass `--chapters <path>`                                                                                                                                                 | `ChaptersFileSchema`                                           |
+| **Cover Image & Headline**        | Pass `--cover <path>` (`--cover-style banner \| pill`), then refine headline/frame in seconds with `ve cover <workdir> --text "..." --at <sec>`                                                  | `ve cover --help`                                              |
+| **YouTube Metadata Pack**         | Write `<out>.youtube.md` (titles, description, timestamps, hashtags, tags) directly from the repaired transcript & chapters                                                                      | Markdown file                                                  |
+| **Targeted Schema Lookup**        | Query one component or search fields compactly (`ve schema MetricChart`, `ve schema --find spring`, `ve schema custom-graphics`) instead of dumping full JSON schemas                            | `ve schema <name> --find <term>`                               |
+| **Atomic Workdir Patches**        | Batch `addScene`/`updateScene`/`removeScene`/`setTheme`/`setColorGrade`/`addSfx`/`addScreenFocus` atomically via `ve patch <workdir> --actions patch.json --json` with semantic warnings | `ve schema patch --json` |
+| **3D `.cube` LUT Packs & Stacking** | Import `.zip`/folder/`.cube` packs via `ve luts import <source> --pack <name>`, query auto-tagged `Rec.709`/`LOG`/`Utility` LUTs via `ve luts list --json`, and stack up to 3 LUT `layers` with `setColorGrade` | `ve luts --help` |
+| **Reactive Signals & Tracking**   | Sample `mediaLuminance` + `audioGain` + adaptive scrims (`ve signals <video>`) and track 2D points/rigid motion (`ve track <video> --point x,y`)                                                 | `ve signals` / `ve track`                                      |
+| **Portable Project Bundles**      | Pack a pruned, SHA-256-verified `.clipyk` archive (`ve pack <workdir>`) for sharing or moving between sandboxes, and restore via `ve unpack <bundle.clipyk>`                                     | `ve pack` / `ve unpack`                                        |
+| **Layer-Solo Visual QA**          | Isolate named `.motion` elements (`id=<name>`) on a transparent checkerboard (`ve motion still                                                                                                   | sheet <file> --solo <id> --checkerboard`) for 2-pass visual QA | `ve motion still | sheet --solo` |
 
 ### Always pass these non-interactive flags on `produce`
 
@@ -121,7 +118,7 @@ Use what you observed in Step 0 to summarize the media and highlight recommended
    - **Local transcription** (omit `--groq`, uses `whisper-cli`) — offline, stays on machine
 6. **Optional Extras** (offer as a categorized multi-select or brief checklist; defaults are off unless noted):
    - **Captions & Language**: `--caption-theme` (`default`, `founder`, `punch`, `boxed`, `minimal`, `creator`), choreographed captions (`caption-choreography.json`), `--no-captions`, `--whisper-language` / `--whisper-translate`, `--speaker`, `--dictionary`, `--blooper-marker`
-   - **Look & Framing**: `--source-fit contain`, `--color-grade` (`talking-head`, `teal-orange`, `filmic-fade`, `cwa`, `punchy`, `mono`, or `.cube` LUT), `--no-jump-cuts`, `--no-zoom`, `--subject-tracking`, `--source-is-edited`
+   - **Look & Framing**: `--source-fit contain`, `--color-grade` (`talking-head`, `teal-orange`, `filmic-fade`, `cwa`, `punchy`, `mono`, or `.cube` LUT; import packs with `ve luts import` and stack up to 3 LUT `layers` via `ve patch` `setColorGrade`), `--no-jump-cuts`, `--no-zoom`, `--subject-tracking`, `--source-is-edited`
    - **Audio & SFX**: `--audio-enhance` (`off`, `clean`, `studio`), sound effects (`sfx-plan.json`, only when graphics/editorial planning is on)
    - **Privacy & Screen**: `--screen-plan`, `--redact` / `--redact-pii` (+ `--redact-style blur|pixelate|solid` and custom `--redact-text`)
    - **Cover, Clip & YouTube**: highlight clip (`--clip-window`, only when graphics/editorial planning is on), `--cover` (+ `--cover-style banner|pill`, `--cover-in-video`), YouTube metadata & chapters, `--watermark`
@@ -140,16 +137,13 @@ _(Batch into compact interactive prompt rounds of up to 3 questions per call, pr
 
 Run the transcription engine the user selected in Step 1:
 
-``sh
-
+```sh
 # Remote (Groq Whisper)
-
 ve transcribe <input> --groq --json
 
 # Local (whisper-cli)
-
 ve transcribe <input> --json
-``
+```
 
 - Read the emitted `workdir`, `words` (with 0-based indices and `start`/`end` in source seconds), and `cutCandidates`.
 
@@ -166,7 +160,7 @@ ve transcribe <input> --json
 
 ### Step 5: Render & Deliver
 
-`sh
+```sh
 ve produce <input> \
   --no-llm \
   --no-open-editor \
@@ -181,7 +175,7 @@ ve produce <input> \
   --screen-plan <workdir>/screen-plan.json \
   --chapters <workdir>/chapters.json \
   -o <out.mp4>
-`
+```
 
 _(Include only the optional flags that apply to this run.)_
 
@@ -210,7 +204,7 @@ If any frame fails inspection, fix the underlying JSON (`screen-plan.json`, `sce
 
 Because cloud AI sandboxes are ephemeral across new chats, keep a portable `clipyk-studio/` folder outside the sandbox (for example, synced in Google Drive or configured via `CLIPYK_STUDIO_DIR` / `config.studioDir`):
 
-``text
+```text
 clipyk-studio/
 ├── taste.md                    # Distilled creator style guide (auto-loaded by `ve produce`)
 ├── taste.json                  # Structured preferences & override statistics
@@ -228,7 +222,7 @@ clipyk-studio/
     ├── feedback.json           # Spatial review comments from the web editor
     ├── proxy.mp4               # Lightweight 480p preview (~3-10 MB) for on-demand pacing review
     └── final.mp4               # Full-quality rendered master video
-``
+```
 
 ### Two-Tier Loading Across New Chats
 
@@ -238,15 +232,15 @@ clipyk-studio/
    When the creator asks to match the exact motion pacing or transitions of a specific past video, inspect that video's `proxy.mp4` (instead of downloading a multi-GB `final.mp4` master).
 3. **End-of-Session Archive & Taste Refresh:**
    - Save reusable AI graphics (source + render + auto-preview):
-     `sh
+     ```sh
      ve memory save-graphic <source> --render <clip.mov|mp4> --title "<title>" --tags "<csv>" --video-id "<id>"
-     `
+     ```
    - Archive the finished run (writes `project-summary.json`, `overrides-diff.json`, `style-sheet.jpg`, `proxy.mp4`, and `final.mp4`):
-     `sh
+     ```sh
      ve memory archive <workdir> --video <out.mp4> --title "<title>" --intent "<intent>" --tags "<csv>" --star
-     `
+     ```
    - Refresh `taste.md` and `taste.json` from starred videos and manual editor overrides:
-     `sh
+     ```sh
      ve memory taste --learn
-     `
+     ```
    - Sync updated files back to the creator's `clipyk-studio/` Google Drive folder (syncing lightweight metadata/previews/graphics/proxies directly from the sandbox, and syncing multi-GB `final.mp4` masters locally when needed).
