@@ -176,6 +176,16 @@ function parseRelLutIdentity(relFile: string): { id: string; pack: string; stem:
   };
 }
 
+function resolveLutTitle(
+  meta: LutManifestEntry | undefined,
+  headerTitle: string | undefined,
+  stem: string,
+): string {
+  const fromMeta = meta?.title?.trim();
+  if (fromMeta) return fromMeta;
+  return headerTitle?.trim() || stem;
+}
+
 function loadSingleLutEntry(
   dir: string,
   relFile: string,
@@ -184,14 +194,13 @@ function loadSingleLutEntry(
   const absPath = join(dir, relFile);
   const { id, pack, stem } = parseRelLutIdentity(relFile);
   const header = parseCubeHeader(readHeaderChunk(absPath));
-  const title = meta?.title?.trim() || header.title?.trim() || stem;
-  const inputSpace = meta?.inputSpace ?? inferLutInputSpace(relFile, title);
+  const title = resolveLutTitle(meta, header.title, stem);
   const item: LutLibraryItem = {
     id,
     file: relFile,
     title,
     pack,
-    inputSpace,
+    inputSpace: meta?.inputSpace ?? inferLutInputSpace(relFile, title),
     size: header.size,
     tags: meta?.tags ?? [],
     path: absPath,

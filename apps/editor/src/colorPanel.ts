@@ -45,11 +45,15 @@ export function hasLutGrade(grade: ColorGrade | null | undefined): boolean {
   return grade.lut !== undefined || (grade.layers !== undefined && grade.layers.length > 0);
 }
 
+function stackedLayersOf(grade: ColorGrade): ColorGradeLayer[] {
+  return grade.layers && grade.layers.length > 0 ? grade.layers : [];
+}
+
 export function lutLayersOf(grade: ColorGrade | null | undefined): ColorGradeLayer[] {
   if (!grade) return [];
-  if (grade.layers && grade.layers.length > 0) return grade.layers;
-  if (grade.lut !== undefined) return [{ lut: grade.lut, intensity: 1 }];
-  return [];
+  const layers = stackedLayersOf(grade);
+  if (layers.length > 0) return layers;
+  return grade.lut !== undefined ? [{ lut: grade.lut, intensity: 1 }] : [];
 }
 
 function primaryLutOf(grade: ColorGrade): string | undefined {
@@ -88,6 +92,17 @@ export function addLutLayer(current: ColorGrade, lutFile: string): ColorGrade {
   return { layers: nextLayers, ...tweaks };
 }
 
+function isFullStrengthLayer(layer: ColorGradeLayer | undefined): layer is ColorGradeLayer {
+  return layer !== undefined && (layer.intensity ?? 1) === 1;
+}
+
+function packLayersGrade(layers: ColorGradeLayer[], tweaks: Partial<ColorGrade>): ColorGrade {
+  if (layers.length === 1 && isFullStrengthLayer(layers[0])) {
+    return { lut: layers[0].lut, ...tweaks };
+  }
+  return { layers, ...tweaks };
+}
+
 export function updateLutLayer(
   current: ColorGrade,
   index: number,
@@ -95,12 +110,8 @@ export function updateLutLayer(
 ): ColorGrade {
   const existing = lutLayersOf(current);
   if (index < 0 || index >= existing.length) return current;
-  const tweaks = extractGradeTweaks(current);
   const nextLayers = existing.map((layer, i) => (i === index ? { ...layer, ...patch } : layer));
-  if (nextLayers.length === 1 && (nextLayers[0]!.intensity ?? 1) === 1) {
-    return { lut: nextLayers[0]!.lut, ...tweaks };
-  }
-  return { layers: nextLayers, ...tweaks };
+  return packLayersGrade(nextLayers, extractGradeTweaks(current));
 }
 
 export function removeLutLayer(current: ColorGrade, index: number): ColorGrade {
@@ -166,10 +177,10 @@ export function gradeSliderState(grade: ColorGrade): {
 }
 
 export function configGradeName(configGrade: ColorGrade): string {
-  if (configGrade.layers && configGrade.layers.length > 0) {
-    return `LUT stack (${configGrade.layers.length})`;
-  }
-  return configGrade.lut !== undefined ? `LUT ${configGrade.lut}` : (configGrade.preset ?? "grade");
+  const layers = stackedLayersOf(configGrade);
+  if (layers.length > 0) return `LUT stack (${layers.length})`;
+  if (configGrade.lut !== undefined) return `LUT ${configGrade.lut}`;
+  return configGrade.preset ?? "grade";
 }
 
 export function liveGradeSpec(

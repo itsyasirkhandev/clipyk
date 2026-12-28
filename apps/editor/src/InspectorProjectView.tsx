@@ -220,6 +220,29 @@ const ProjectColorGradeSliders: React.FC<{
   </>
 );
 
+const ProjectColorGradeExtras: React.FC<{
+  eff: ReturnType<typeof effectiveGrade>;
+  visibleLuts: ReturnType<typeof filterLutItems>;
+  edits: InspectorProps["edits"];
+  issues: NonNullable<InspectorProps["lutMenu"]>["issues"];
+}> = ({ eff, visibleLuts, edits, issues }) => (
+  <>
+    {eff !== null && hasLutGrade(eff) ? (
+      <>
+        <LutLayerStack eff={eff} items={visibleLuts} edits={edits} />
+        <div data-testid="grade-lut-note" style={{ fontSize: 11, color: "#9A9AA3" }}>
+          Live preview approximates 3D LUTs; final render uses exact FFmpeg lut3d.
+        </div>
+      </>
+    ) : null}
+    {issues.length > 0 ? (
+      <div data-testid="grade-lut-issues" style={{ fontSize: 12, color: "#FFE14D" }}>
+        {issues.map((i) => `${i.file}: ${i.message}`).join(" · ")}
+      </div>
+    ) : null}
+  </>
+);
+
 const ProjectColorGradeSection: React.FC<{
   edits: InspectorProps["edits"];
   lutMenu: NonNullable<InspectorProps["lutMenu"]>;
@@ -258,20 +281,13 @@ const ProjectColorGradeSection: React.FC<{
         </select>
         <LutSpaceTabs items={lutMenu.items} value={spaceFilter} onChange={setSpaceFilter} />
         <LutImportButton edits={edits} onLutMenuChange={onLutMenuChange} />
-        {eff !== null && hasLutGrade(eff) ? (
-          <>
-            <LutLayerStack eff={eff} items={visibleLuts} edits={edits} />
-            <div data-testid="grade-lut-note" style={{ fontSize: 11, color: "#9A9AA3" }}>
-              Live preview approximates 3D LUTs; final render uses exact FFmpeg lut3d.
-            </div>
-          </>
-        ) : null}
+        <ProjectColorGradeExtras
+          eff={eff}
+          visibleLuts={visibleLuts}
+          edits={edits}
+          issues={lutMenu.issues}
+        />
         {sliders !== null ? <ProjectColorGradeSliders sliders={sliders} onSlide={slide} /> : null}
-        {lutMenu.issues.length > 0 ? (
-          <div data-testid="grade-lut-issues" style={{ fontSize: 12, color: "#FFE14D" }}>
-            {lutMenu.issues.map((i) => `${i.file}: ${i.message}`).join(" · ")}
-          </div>
-        ) : null}
       </div>
       <ProjectRelightSection edits={edits} />
       <BackgroundFrameSection edits={edits} />

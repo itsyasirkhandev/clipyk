@@ -183,6 +183,12 @@ export const LutLayerStack: React.FC<{
 
 type LutUploadOutcome = { ok: true; file: string; menu?: LutMenu } | { ok: false; error: string };
 
+async function parseUploadResponse(res: Response): Promise<LutUploadOutcome> {
+  const body = (await res.json()) as { file?: string; menu?: LutMenu; error?: string };
+  if (res.ok && body.file) return { ok: true, file: body.file, menu: body.menu };
+  return { ok: false, error: body.error ?? "Could not import LUT" };
+}
+
 async function uploadCubeFile(file: File): Promise<LutUploadOutcome> {
   try {
     const content = await file.text();
@@ -191,11 +197,10 @@ async function uploadCubeFile(file: File): Promise<LutUploadOutcome> {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: file.name, content }),
     });
-    const body = (await res.json()) as { file?: string; menu?: LutMenu; error?: string };
-    if (!res.ok || !body.file) return { ok: false, error: body.error ?? "Could not import LUT" };
-    return { ok: true, file: body.file, menu: body.menu };
+    return await parseUploadResponse(res);
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "Could not import LUT" };
+    const message = e instanceof Error ? e.message : "Could not import LUT";
+    return { ok: false, error: message };
   }
 }
 
@@ -207,6 +212,15 @@ export const LutImportButton: React.FC<{
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const applyOutcome = (result: LutUploadOutcome): void => {
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    if (result.menu && onLutMenuChange) onLutMenuChange(result.menu);
+    edits.setColorGrade({ lut: result.file, intensity: 1 });
+  };
+
   const handleFile = async (file: File | undefined): Promise<void> => {
     if (!file) return;
     setBusy(true);
@@ -214,12 +228,7 @@ export const LutImportButton: React.FC<{
     const result = await uploadCubeFile(file);
     setBusy(false);
     if (inputRef.current) inputRef.current.value = "";
-    if (!result.ok) {
-      setError(result.error);
-      return;
-    }
-    if (result.menu) onLutMenuChange?.(result.menu);
-    edits.setColorGrade({ lut: result.file, intensity: 1 });
+    applyOutcome(result);
   };
 
   return (
