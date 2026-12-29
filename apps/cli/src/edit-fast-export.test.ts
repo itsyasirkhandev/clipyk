@@ -88,6 +88,31 @@ describe("applyOverridesToChunkProps .cube LUT support", () => {
     expect(preset.colorGrade).toBeDefined();
     expect(preset.colorGradeLutFile).toBeUndefined();
   });
+
+  it("bakes nested pack LUTs and stacked multi-LUT layers into one .cube", async () => {
+    const workdir = await makeTempDir("clipyk-lut-stack-work-");
+    const lutsDir = await makeTempDir("clipyk-lut-stack-");
+    const packDir = join(lutsDir, "iwltbap", "Rec.709");
+    await mkdir(packDir, { recursive: true });
+    const cubeA = bakeCube({ intensity: 1, size: 5 });
+    const cubeB = bakeCube({ intensity: 1, size: 5 });
+    await writeFile(join(packDir, "base.cube"), cubeA, "utf8");
+    await writeFile(join(packDir, "look.cube"), cubeB, "utf8");
+
+    const doc = OverrideDocSchema.parse({
+      colorGrade: {
+        layers: [
+          { lut: "iwltbap/Rec.709/base.cube", intensity: 1 },
+          { lut: "iwltbap/Rec.709/look.cube", intensity: 0.5 },
+        ],
+        contrast: 1.05,
+      },
+    });
+    const out = applyOverridesToChunkProps(makeBaseRawProps(), doc, { workdir, lutsDir });
+    expect(out.colorGrade).toBeUndefined();
+    expect(out.colorGradeLutFile).toMatch(/^chunk-grade-[a-f0-9]+\.cube$/);
+    expect(existsSync(join(workdir, out.colorGradeLutFile!))).toBe(true);
+  });
 });
 
 describe("resolveFastExportAudioEnhance", () => {

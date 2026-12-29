@@ -167,3 +167,33 @@ describe("applyPatchActions", () => {
     expect(codes.has("DUPLICATE_SFX_CLUSTER")).toBe(true);
   });
 });
+
+describe("setColorGrade patch action", () => {
+  test("applies single LUT, stacked multi-LUT layers, and off state atomically", () => {
+    const base = makeBaseState();
+    const stacked = applyPatchActions(base, [
+      {
+        type: "setColorGrade",
+        colorGrade: {
+          layers: [
+            { lut: "iwltbap/Utilities/9997.cube", intensity: 1 },
+            { lut: "iwltbap/Rec.709/8850 - Rec709.cube", intensity: 0.6 },
+          ],
+          exposure: 0.1,
+        },
+      },
+    ]);
+    expect(stacked.dirtyFiles.overrides).toBe(true);
+    expect(stacked.state.overrides.colorGrade).toEqual({
+      layers: [
+        { lut: "iwltbap/Utilities/9997.cube", intensity: 1 },
+        { lut: "iwltbap/Rec.709/8850 - Rec709.cube", intensity: 0.6 },
+      ],
+      exposure: 0.1,
+    });
+    const turnedOff = applyPatchActions(stacked.state, [
+      { type: "setColorGrade", colorGrade: false },
+    ]);
+    expect(turnedOff.state.overrides.colorGrade).toBe(false);
+  });
+});

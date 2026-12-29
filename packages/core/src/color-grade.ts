@@ -3,19 +3,29 @@ import { z } from "zod/v4";
 /**
  * Color grade — the whole module is pure (no filesystem, no TTY) so every
  * curve, LUT sample and matrix can be tested against hand-computed values.
- * `node:crypto` is the one Node import, and it is deterministic.
  *
  * The user-facing shape below is shared by config.json, overrides.json and
  * the CLI, so it is parsed with zod here once rather than coerced at three
  * consumers. `preset` names a bundled parametric look; `lut` names a `.cube`
- * file (basename only — path resolution is the caller's I/O, not ours).
+ * file under `~/.clipyk/luts` (relative path or basename); `layers` stacks up
+ * to 3 `.cube` LUTs in order (e.g., technical LOG->Rec.709 + creative look).
  */
+export const ColorGradeLayerSchema = z.strictObject({
+  /** `.cube` path relative to `~/.clipyk/luts` (e.g., `iwltbap/Rec.709/8850 - Rec709.cube` or `cinema.cube`). */
+  lut: z.string().min(1),
+  /** 0..1 blend for this layer. Default: 1. */
+  intensity: z.number().min(0).max(1).optional(),
+});
+export type ColorGradeLayer = z.infer<typeof ColorGradeLayerSchema>;
+
 export const ColorGradeSchema = z
   .strictObject({
     /** Bundled parametric look id — one of `Object.keys(GRADE_PRESETS)`. */
     preset: z.string().optional(),
-    /** `.cube` filename in `~/.clipyk/luts`, basename only. */
+    /** Single `.cube` path under `~/.clipyk/luts` (basename or pack-relative path). */
     lut: z.string().optional(),
+    /** Stacked `.cube` LUT layers applied in order (1..3). */
+    layers: z.array(ColorGradeLayerSchema).min(1).max(3).optional(),
     /** 0..1 blend toward the graded image. Default: the preset's own, or 1 for a LUT. */
     intensity: z.number().min(0).max(1).optional(),
     /** Exposure in EV (stops). */
@@ -27,9 +37,19 @@ export const ColorGradeSchema = z
     /** 1 = unchanged. */
     contrast: z.number().min(0).max(2).optional(),
   })
-  .refine((g) => (g.preset !== undefined) !== (g.lut !== undefined), {
-    message: 'set exactly one of "preset" or "lut" — a grade needs one look, not zero or two',
-  });
+  .refine(
+    (g) => {
+      const count =
+        Number(g.preset !== undefined) +
+        Number(g.lut !== undefined) +
+        Number(g.layers !== undefined);
+      return count === 1;
+    },
+    {
+      message:
+        'set exactly one of "preset", "lut", or "layers" — a grade needs one look source, not zero or multiple',
+    },
+  );
 export type ColorGrade = z.infer<typeof ColorGradeSchema>;
 
 /**
@@ -78,12 +98,6 @@ export type GradePresetId =
   | "mono";
 
 export const GRADE_PRESETS: Record<GradePresetId, LookParams> = {
-  // The flagship for YouTube talking-head footage: skin-safe, so hue shifts
-  // stay mild — warmth and a gentle S-curve, nothing that moves skin tones.
-  // Tuned on real channel footage (2026-08-30): the source is already warm
-  // tungsten light, so temperature stays small; and because contrast runs
-  // before lift in applyGrade, a 1.08 slope at pivot 0.5 pulls black down
-  // 0.04 — more than a 0.03 lift puts back. 1.06/0.045 keeps the fade.
   "talking-head": {
     ...IDENTITY_LOOK,
     temperature: 10,
@@ -92,7 +106,6 @@ export const GRADE_PRESETS: Record<GradePresetId, LookParams> = {
     saturation: 1.05,
     defaultIntensity: 0.6,
   },
-  // The blockbuster split-tone: teal shadows against warm highlights.
   "teal-orange": {
     ...IDENTITY_LOOK,
     shadowTint: [-0.03, 0.01, 0.04],
@@ -101,7 +114,6 @@ export const GRADE_PRESETS: Record<GradePresetId, LookParams> = {
     saturation: 1.05,
     defaultIntensity: 0.7,
   },
-  // Faded film stock: lifted blacks, softened contrast, muted color.
   "filmic-fade": {
     ...IDENTITY_LOOK,
     lift: 0.06,
@@ -110,18 +122,12 @@ export const GRADE_PRESETS: Record<GradePresetId, LookParams> = {
     temperature: 8,
     defaultIntensity: 0.8,
   },
-  // Thumbnail-bright: more contrast and more color, for footage shot flat.
   punchy: {
     ...IDENTITY_LOOK,
     contrast: 1.2,
     saturation: 1.15,
     defaultIntensity: 0.7,
   },
-  // Ahsan's channel look (2026-08-30), designed against his published footage:
-  // camera runs ~0.1 EV under, the room's tungsten already supplies warmth, so
-  // exposure does the lifting and temperature barely moves. Teal in the
-  // shadows / warm highlights for depth that doesn't announce itself; params
-  // are at final strength, hence defaultIntensity 1.
   cwa: {
     ...IDENTITY_LOOK,
     temperature: 6,
@@ -133,7 +139,6 @@ export const GRADE_PRESETS: Record<GradePresetId, LookParams> = {
     highlightTint: [0.02, 0.005, -0.01],
     defaultIntensity: 1,
   },
-  // Black and white with a touch of contrast to keep it from going gray mush.
   mono: {
     ...IDENTITY_LOOK,
     saturation: 0,
@@ -148,20 +153,8 @@ const LUMA: [number, number, number] = [0.2126, 0.7152, 0.0722];
 const clamp01 = (c: number): number => Math.min(1, Math.max(0, c));
 const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
 
-/**
- * Steps 1–4 of the pipeline — the channel-INDEPENDENT portion (exposure,
- * temperature/tint gains, contrast, lift). Split out so `applyGrade` and the
- * SVG filter's per-channel transfer tables are the same math by construction:
- * a curve sampled here IS the curve the evaluator ran.
- *
- * Unclamped on purpose: `applyGrade` clamps once at the end, and clamping
- * here would bake a different (earlier) clip point into the tables.
- */
 function channelCurve(params: LookParams, channel: 0 | 1 | 2, value: number): number {
-  // 1. exposure, in stops.
   let c = value * 2 ** params.exposure;
-  // 2. temperature/tint as per-channel gains. 0.0015/unit keeps the full
-  //    ±100 range at a ±15% gain — a grade, not a gel.
   const gain =
     channel === 0
       ? 1 + params.temperature * 0.0015
@@ -169,23 +162,11 @@ function channelCurve(params: LookParams, channel: 0 | 1 | 2, value: number): nu
         ? 1 + params.tint * 0.0015
         : 1 - params.temperature * 0.0015;
   c *= gain;
-  // 3. contrast about a 0.5 pivot. A linear pivot, not a filmic S — fine for
-  //    v1 in gamma-encoded space, where 0.5 is already perceptual mid-gray.
   c = 0.5 + (c - 0.5) * params.contrast;
-  // 4. lift: raise the black floor without touching white.
   c = c * (1 - params.lift) + params.lift;
   return c;
 }
 
-/**
- * The single source of truth for what a look DOES to a pixel. Everything
- * else — the SVG filter spec, the baked .cube — is an encoding of this
- * function, and the tests hold them to it.
- *
- * Operates in gamma-encoded space (pragmatic: the footage is Rec.709, and a
- * linearize/delinearize round-trip buys little for these mild looks).
- * Input and output are 0..1 per channel; output is clamped.
- */
 export function applyGrade(
   params: LookParams,
   rgb: [number, number, number],
@@ -195,12 +176,10 @@ export function applyGrade(
     channelCurve(params, 1, rgb[1]),
     channelCurve(params, 2, rgb[2]),
   ];
-  // 5. split-tone: tint shadows and highlights by luma weight.
   const luma = LUMA[0] * c[0] + LUMA[1] * c[1] + LUMA[2] * c[2];
   for (let i = 0; i < 3; i++) {
     c[i] = c[i]! + params.shadowTint[i]! * (1 - luma) + params.highlightTint[i]! * luma;
   }
-  // 6. saturation: pull toward (or push away from) the pixel's luma.
   const luma2 = LUMA[0] * c[0] + LUMA[1] * c[1] + LUMA[2] * c[2];
   return [
     clamp01(mix(luma2, c[0], params.saturation)),
@@ -209,7 +188,6 @@ export function applyGrade(
   ];
 }
 
-/** `mix(rgb, applyGrade(rgb), intensity)` — the user's blend knob. */
 export function applyGradeWithIntensity(
   params: LookParams,
   intensity: number,
@@ -238,13 +216,9 @@ export interface SvgGradeFilterSpec {
   colorMatrix: number[];
 }
 
-/** Samples per transfer-table channel — 33 matches the default .cube lattice. */
 const SVG_TABLE_SAMPLES = 33;
-
-/** 4x5 affine identity in feColorMatrix's 20-value row-major layout. */
 const IDENTITY_MATRIX: number[] = [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0];
 
-/** `a ∘ b` for 4x5 affine color matrices (apply `b` first, then `a`). */
 function composeColorMatrix(a: number[], b: number[]): number[] {
   const out = Array.from({ length: 20 }, () => 0);
   for (let r = 0; r < 4; r++) {
@@ -260,33 +234,12 @@ function composeColorMatrix(a: number[], b: number[]): number[] {
   return out;
 }
 
-/**
- * Encode a resolved grade as an SVG filter. Per-channel curves cannot carry
- * cross-channel ops, so the pipeline decomposes into:
- *
- *  - Stage A (feComponentTransfer tables): the channel-independent steps 1–4,
- *    sampled at 33 points per channel via the same `channelCurve` the
- *    evaluator runs.
- *  - Stage B (feColorMatrix): split-tone + saturation. Both are affine in
- *    rgb — luma is a dot product — so the stage is EXACT: the split-tone
- *    matrix (row c gains `(highlight_c − shadow_c)·L`, constant `shadow_c`)
- *    composed with the standard Rec.709 saturation matrix.
- *
- * Intensity blends Stage A toward identity tables and Stage B toward the
- * identity matrix, each by `k`. That is an approximation of blending the
- * COMPOSED pipeline (blend-then-compose ≠ compose-then-blend), accepted
- * because it is exact at k=0 and k=1 and visually indistinguishable between,
- * and the alternative — a third filter input carrying the ungraded image —
- * costs an feImage round-trip per frame.
- */
 export function gradeToSvgFilterSpec(grade: ResolvedGrade): SvgGradeFilterSpec {
   const { params, intensity } = grade;
   const table = (channel: 0 | 1 | 2): number[] => {
     const out: number[] = [];
     for (let i = 0; i < SVG_TABLE_SAMPLES; i++) {
       const x = i / (SVG_TABLE_SAMPLES - 1);
-      // Clamp before blending: feComponentTransfer table values live in 0..1,
-      // and blending toward x keeps the result there.
       out.push(mix(x, clamp01(channelCurve(params, channel, x)), intensity));
     }
     return out;
@@ -357,19 +310,14 @@ export interface CubeLut {
   title?: string;
 }
 
-/**
- * Parse Adobe/Resolve `.cube` text. Lenient about FORM — BOM, CRLF, tabs,
- * comments anywhere, keywords in any position — because .cube files come
- * from a dozen exporters that each format differently. Strict about
- * CONTENT — size range, exact line count, finite floats — because a
- * half-parsed LUT is a wrong grade on every frame, and the file is user
- * input the caller will report, not swallow.
- *
- * Values outside 0..1 are PRESERVED here: log/HDR LUTs legitimately exceed
- * the domain, and clamping belongs at apply time (`sampleCubeLut`), not
- * parse time. `Number`, never `parseFloat` with a locale — a comma decimal
- * must fail loudly, not truncate silently.
- */
+/** Header-only metadata extracted from the top of a `.cube` file. */
+export interface CubeLutHeader {
+  size: number;
+  domainMin: [number, number, number];
+  domainMax: [number, number, number];
+  title?: string;
+}
+
 function parseCubeTriple(fields: string[], line: string): [number, number, number] {
   if (fields.length !== 3) throw new Error(`.cube: expected 3 values per line, got "${line}"`);
   const nums = fields.map(Number) as [number, number, number];
@@ -421,23 +369,55 @@ const CUBE_KEYWORDS: Record<
   },
 };
 
-function parseCubeLine(line: string, state: CubeParseState): void {
+/** Parse one non-empty, non-comment `.cube` line. Returns `"data"` on a numeric triplet, `"keyword"` otherwise. */
+function processCubeLine(
+  line: string,
+  state: CubeParseState,
+  collectValues: boolean,
+): "keyword" | "data" {
   const fields = line.split(/\s+/);
   const first = fields[0]!;
   const handler = CUBE_KEYWORDS[first.toUpperCase()];
   if (handler) {
     handler(fields, line, state);
-    return;
+    return "keyword";
   }
   if (/^[A-Za-z_]/.test(first)) throw new Error(`.cube: unrecognized keyword "${first}"`);
-  state.values.push(...parseCubeTriple(fields, line));
+  const triple = parseCubeTriple(fields, line);
+  if (collectValues) state.values.push(...triple);
+  return "data";
+}
+
+function createCubeParseState(): CubeParseState {
+  return { domainMin: [0, 0, 0], domainMax: [1, 1, 1], values: [] };
+}
+
+/**
+ * Parse only the header keywords of a `.cube` file (stopping at the first
+ * numeric triplet line). Lets directory scans index hundreds of 64³ (6.75 MB)
+ * LUTs in milliseconds without parsing tens of millions of floats.
+ */
+export function parseCubeHeader(text: string): CubeLutHeader {
+  const state = createCubeParseState();
+  for (const raw of text.replace(/^\uFEFF/, "").split(/\r?\n/)) {
+    const line = raw.trim();
+    if (line === "" || line.startsWith("#")) continue;
+    if (processCubeLine(line, state, false) === "data") break;
+  }
+  if (state.size === undefined) throw new Error(".cube: missing LUT_3D_SIZE");
+  return {
+    size: state.size,
+    domainMin: state.domainMin,
+    domainMax: state.domainMax,
+    title: state.title,
+  };
 }
 
 export function parseCubeLut(text: string): CubeLut {
-  const state: CubeParseState = { domainMin: [0, 0, 0], domainMax: [1, 1, 1], values: [] };
+  const state = createCubeParseState();
   for (const raw of text.replace(/^\uFEFF/, "").split(/\r?\n/)) {
     const line = raw.trim();
-    if (line !== "" && !line.startsWith("#")) parseCubeLine(line, state);
+    if (line !== "" && !line.startsWith("#")) processCubeLine(line, state, true);
   }
   if (state.size === undefined) throw new Error(".cube: missing LUT_3D_SIZE");
   const expected = 3 * state.size ** 3;
@@ -470,7 +450,6 @@ export function sampleCubeLut(
   const lo = coord.map(Math.floor) as [number, number, number];
   const hi = lo.map((v) => Math.min(v + 1, n - 1)) as [number, number, number];
   const f = coord.map((v, i) => v - lo[i]!) as [number, number, number];
-  // r fastest in the data layout: index = 3 * (r + n*g + n²*b).
   const at = (r: number, g: number, b: number, ch: number): number =>
     lut.data[3 * (r + n * g + n * n * b) + ch]!;
   const out: [number, number, number] = [0, 0, 0];
@@ -484,51 +463,75 @@ export function sampleCubeLut(
   return out;
 }
 
+/** One parsed LUT layer with its own blend intensity. */
+export interface BakedLutLayer {
+  lut: CubeLut;
+  intensity: number;
+}
+
+/** Default output cube lattice size cap (33³ is broadcast/NLE standard and 7.3× faster than 64³). */
+export const DEFAULT_BAKE_LUT_SIZE = 33;
+
+export function evaluateLutStack(
+  p: [number, number, number],
+  layers: readonly BakedLutLayer[],
+  params: LookParams | undefined,
+  intensity: number,
+): [number, number, number] {
+  let cur: [number, number, number] = p;
+  for (const layer of layers) {
+    const sampled = sampleCubeLut(layer.lut, cur);
+    cur = [
+      mix(cur[0], sampled[0], layer.intensity),
+      mix(cur[1], sampled[1], layer.intensity),
+      mix(cur[2], sampled[2], layer.intensity),
+    ];
+  }
+  const tweaked = params ? applyGrade(params, cur) : cur;
+  return [
+    mix(p[0], tweaked[0], intensity),
+    mix(p[1], tweaked[1], intensity),
+    mix(p[2], tweaked[2], intensity),
+  ];
+}
+
 /**
- * Emit .cube text for a look — the renderer-agnostic encoding. Each lattice
- * point p (r fastest) becomes `mix(p, pipeline(p), intensity)` where the
- * pipeline is the base LUT sample (when one is given) with
- * `applyGrade(params)` composed ON TOP of it (when given): sample first, then
- * tweak. Composition, not either/or — `resolveGradeToLook` hands a LUT grade
- * back as `lutRef` + `tweaks`, and a bake that ignored `params` next to a
- * `base` would silently drop the user's exposure/saturation knobs exactly
- * when a LUT is in play (the pre-2026-08-30 behavior, once a documented
- * deviation). Deterministic on purpose — fixed 6-decimal formatting, stable
- * key order — so `lutHash` of the output is a valid cache key.
+ * Emit .cube text for a look or multi-LUT stack — the renderer-agnostic
+ * encoding. Composes any `bases` (or single `base`) in order, applies `params`
+ * tweaks on top, then blends toward identity by `intensity`.
+ *
+ * When `size` is omitted, caps at `DEFAULT_BAKE_LUT_SIZE` (33) so 64³ source
+ * LUTs bake 7.3× faster and smaller without visible quality loss for Rec.709
+ * video; callers needing higher precision can still pass `size: 64`.
  */
 export function bakeCube(opts: {
   base?: CubeLut;
+  bases?: readonly BakedLutLayer[];
   params?: LookParams;
   intensity: number;
   size?: number;
 }): string {
-  const size = opts.size ?? opts.base?.size ?? 33;
-  const pipeline = (p: [number, number, number]): [number, number, number] => {
-    const sampled = opts.base ? sampleCubeLut(opts.base, p) : p;
-    return opts.params ? applyGrade(opts.params, sampled) : sampled;
-  };
+  const layers: readonly BakedLutLayer[] =
+    opts.bases && opts.bases.length > 0
+      ? opts.bases
+      : opts.base
+        ? [{ lut: opts.base, intensity: 1 }]
+        : [];
+  const sourceSize = layers[0]?.lut.size ?? DEFAULT_BAKE_LUT_SIZE;
+  const size = opts.size ?? Math.min(sourceSize, DEFAULT_BAKE_LUT_SIZE);
   const lines: string[] = ['TITLE "clipyk"', `LUT_3D_SIZE ${size}`];
   for (let b = 0; b < size; b++) {
     for (let g = 0; g < size; g++) {
       for (let r = 0; r < size; r++) {
         const p: [number, number, number] = [r / (size - 1), g / (size - 1), b / (size - 1)];
-        const out = pipeline(p);
-        lines.push(
-          ([0, 1, 2] as const).map((i) => mix(p[i], out[i], opts.intensity).toFixed(6)).join(" "),
-        );
+        const out = evaluateLutStack(p, layers, opts.params, opts.intensity);
+        lines.push(([0, 1, 2] as const).map((i) => out[i].toFixed(6)).join(" "));
       }
     }
   }
   return `${lines.join("\n")}\n`;
 }
 
-/**
- * Short fingerprint of baked .cube text, for cache filenames. FNV-1a 64-bit,
- * not sha256: this module is in `@clipyk/core/browser`'s graph (overrides.ts
- * imports the schema), so a top-level `node:crypto` import broke the editor's
- * Vite build outright. A cache key needs determinism, not cryptography, and
- * 64 bits is collision-safe at the scale of one user's LUT directory.
- */
 export function lutHash(cubeText: string): string {
   const PRIME = 0x100000001b3n;
   let h = 0xcbf29ce484222325n;
@@ -539,16 +542,6 @@ export function lutHash(cubeText: string): string {
   return h.toString(16).padStart(16, "0").slice(0, 12);
 }
 
-/**
- * Validate a grade value from config/overrides/CLI. Never throws and never
- * coerces (CLAUDE.md's parse-don't-coerce): a malformed grade is one warning
- * naming the source and no grade at all — a typo must cost the look, not the
- * run. The warning is RETURNED rather than printed so this stays pure, the
- * `resolveSfxBundledPack` shape.
- *
- * An unknown preset id is caught HERE, not in the schema, so the warning can
- * list what exists — a schema enum would reject with zod's generic message.
- */
 export function resolveColorGrade(
   value: unknown,
   source: string,
@@ -569,11 +562,18 @@ export function resolveColorGrade(
   return { grade: parsed.data };
 }
 
+export interface ResolvedLutLayer {
+  lutRef: string;
+  intensity: number;
+}
+
 export interface ResolvedLutGrade {
   kind: "lut";
-  /** The `.cube` basename — the caller resolves it under `~/.clipyk/luts`. */
+  /** First `.cube` relative path (kept for backward compatibility with single-LUT callers). */
   lutRef: string;
-  /** User tweaks as a look, applied ON TOP of the LUT sample. */
+  /** Ordered LUT stack (length 1 for single `lut`, 1..3 for stacked `layers`). */
+  layers: ResolvedLutLayer[];
+  /** User tweaks as a look, applied ON TOP of the LUT stack. */
   tweaks: LookParams;
   intensity: number;
 }
@@ -581,30 +581,37 @@ export interface ResolvedPresetGrade extends ResolvedGrade {
   kind: "preset";
 }
 
-/**
- * Merge a validated grade into something the renderer can run: preset params
- * with the user's tweaks composed on top (exposure/temperature ADD,
- * saturation/contrast MULTIPLY — a tweak is relative to the look, not a
- * replacement for it), or a LUT reference with the tweaks as their own look.
- * Intensity falls back to the preset's `defaultIntensity`, or 1 for a LUT.
- */
-export function resolveGradeToLook(grade: ColorGrade): ResolvedPresetGrade | ResolvedLutGrade {
+function buildTweaks(grade: ColorGrade): LookParams {
+  return {
+    ...IDENTITY_LOOK,
+    exposure: grade.exposure ?? 0,
+    temperature: grade.temperature ?? 0,
+    saturation: grade.saturation ?? 1,
+    contrast: grade.contrast ?? 1,
+  };
+}
+
+function resolveLutLayers(grade: ColorGrade): ResolvedLutLayer[] | null {
+  if (grade.layers !== undefined && grade.layers.length > 0) {
+    return grade.layers.map((l) => ({ lutRef: l.lut, intensity: l.intensity ?? 1 }));
+  }
   if (grade.lut !== undefined) {
+    return [{ lutRef: grade.lut, intensity: 1 }];
+  }
+  return null;
+}
+
+export function resolveGradeToLook(grade: ColorGrade): ResolvedPresetGrade | ResolvedLutGrade {
+  const lutLayers = resolveLutLayers(grade);
+  if (lutLayers !== null) {
     return {
       kind: "lut",
-      lutRef: grade.lut,
-      tweaks: {
-        ...IDENTITY_LOOK,
-        exposure: grade.exposure ?? 0,
-        temperature: grade.temperature ?? 0,
-        saturation: grade.saturation ?? 1,
-        contrast: grade.contrast ?? 1,
-      },
+      lutRef: lutLayers[0]!.lutRef,
+      layers: lutLayers,
+      tweaks: buildTweaks(grade),
       intensity: grade.intensity ?? 1,
     };
   }
-  // `resolveColorGrade` guarantees the id exists; a caller who skipped it and
-  // passed an unknown preset gets the identity look rather than a crash.
   const base =
     (GRADE_PRESETS as Partial<Record<string, LookParams>>)[grade.preset ?? ""] ?? IDENTITY_LOOK;
   return {

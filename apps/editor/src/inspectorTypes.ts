@@ -68,6 +68,7 @@ export interface InspectorProps {
   sfxLibrary?: readonly SfxLibrarySound[];
   sfxEnabled?: boolean;
   lutMenu?: LutMenu;
+  onLutMenuChange?: (menu: LutMenu) => void;
   deletedScenes?: readonly SceneCue[];
   /** Added graphics that are currently not shown in the preview or last produce run. */
   addedSkipped?: readonly AddedSkippedRow[];

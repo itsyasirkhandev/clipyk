@@ -361,7 +361,16 @@ describe("wizard argv survives the real commander parse", () => {
       expect(entry?.category).toBeTruthy();
     }
     const grades = colorGradeChoices([
-      { id: "kodak2383", title: "Kodak 2383", path: "/luts/kodak2383.cube" },
+      {
+        id: "kodak2383",
+        file: "kodak2383.cube",
+        title: "Kodak 2383",
+        pack: "default",
+        inputSpace: "rec709",
+        size: 33,
+        tags: [],
+        path: "/luts/kodak2383.cube",
+      },
     ]);
     expect(grades.some((g) => g.value === "talking-head")).toBe(true);
     expect(grades.some((g) => g.value === "kodak2383.cube" && g.label === "Kodak 2383")).toBe(true);

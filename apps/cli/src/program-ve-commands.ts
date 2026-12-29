@@ -30,6 +30,7 @@ import { renderBeforeAfterComparisonPng } from "./qa-compare";
 import { runScreenAuditCommand } from "./screen-audit";
 import { runSyncCommand } from "./sync";
 import { runTtsCommand } from "./tts";
+import { registerLutsCommands } from "./luts-cmd";
 import { registerStudioCommands } from "./studio-commands";
 import { runSkillsCommand } from "./skills";
 
@@ -613,5 +614,6 @@ export function registerVeCommands(program: Command): void {
       });
     });
 
+  registerLutsCommands(program);
   registerStudioCommands(program);
 }

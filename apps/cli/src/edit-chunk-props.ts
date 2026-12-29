@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 import {
   CONFIG_DIR,
   applyCaptionLayers,
@@ -18,6 +18,8 @@ import {
   lutHash,
   mapFromKeptSpans,
   parseCubeLut,
+  resolveLutFilePath,
+  type BakedLutLayer,
   previewAddedScenes,
   resolveGradeToLook,
   resolveRedactions,
@@ -70,11 +72,14 @@ function bakeChunkCubeLut(
   lutsDir: string,
 ): string | undefined {
   try {
-    if (basename(resolved.lutRef) !== resolved.lutRef) return undefined;
-    const lutPath = join(lutsDir, resolved.lutRef);
-    if (!existsSync(lutPath)) return undefined;
+    const bases: BakedLutLayer[] = [];
+    for (const layer of resolved.layers) {
+      const lutPath = resolveLutFilePath(lutsDir, layer.lutRef);
+      if (!lutPath || !existsSync(lutPath)) return undefined;
+      bases.push({ lut: parseCubeLut(readFileSync(lutPath, "utf8")), intensity: layer.intensity });
+    }
     const cubeText = bakeCube({
-      base: parseCubeLut(readFileSync(lutPath, "utf8")),
+      bases,
       params: resolved.tweaks,
       intensity: resolved.intensity,
     });
