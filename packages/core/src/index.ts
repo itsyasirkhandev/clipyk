@@ -95,3 +95,4 @@ export * from "./studio-taste";
 export * from "./studio-store";
 export * from "./patch-actions";
 export * from "./project-bundle";
+export * from "./shrink/index";

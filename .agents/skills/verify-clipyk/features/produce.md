@@ -9,6 +9,7 @@
 - `produce-scenes` overlays custom motion-graphics cards and captions supplied via `--scenes <scenes.json>` without an LLM.
 - `produce-clip-window` renders a bounded time range with `--clip-window <start:end>`.
 - `produce-color-grade` applies preset or `.cube` LUT color grading via `--color-grade`.
+- `produce-shrink` creates a size-capped companion video or animated GIF after rendering via `--shrink <preset|size>`.
 
 ## How to get to it (user POV)
 

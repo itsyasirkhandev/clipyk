@@ -9,7 +9,8 @@ export type MenuChoice = MainMenuChoice;
  * caller hands off to their respective wizards.
  */
 export function menuArgv(choice: MenuChoice): string[] | null {
-  if (choice === "produce" || choice === "combine" || choice === "analyze") return null;
+  if (choice === "produce" || choice === "combine" || choice === "analyze" || choice === "shrink")
+    return null;
   // Edit and publish with NO argument are deliberate: edit opens the project
   // picker over recent runs (R17 §83), and publish resolves the run under cwd.
   return [choice];

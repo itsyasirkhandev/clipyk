@@ -522,6 +522,29 @@ async function promptSpeechAndAudioExtras(
   if (chosen.has("youtube")) await promptYoutubeExtras(cfg, extras);
   if (chosen.has("whisperModel")) await promptWhisperExtras(cfg, extras);
   if (chosen.has("audioEnhance")) extras.audioEnhance = await promptAudioEnhance();
+  if (chosen.has("shrink")) {
+    const choice = unwrap<string>(
+      await select({
+        message: "Shrink target preset or size",
+        initialValue: "discord",
+        options: [
+          { value: "discord", label: "Discord (20 MB)", hint: "free upload limit" },
+          { value: "whatsapp-light", label: "WhatsApp Light (16 MB)", hint: "quick mobile share" },
+          { value: "email", label: "Email (18 MB)", hint: "fits 25 MB attachment" },
+          { value: "messenger", label: "Messenger (25 MB)", hint: "chat limit" },
+          { value: "whatsapp", label: "WhatsApp (64 MB)", hint: "standard video limit" },
+          { value: "gif-discord", label: "Discord GIF (8 MB)", hint: "2-pass animated GIF" },
+          { value: "__custom__", label: "Custom size", hint: "e.g. 10MB" },
+        ],
+      }),
+    );
+    extras.shrink =
+      choice === "__custom__"
+        ? unwrap<string>(
+            await text({ message: "Target size (e.g. 10MB, 5MB)", defaultValue: "10MB" }),
+          ).trim()
+        : choice;
+  }
 }
 
 async function promptExtras(

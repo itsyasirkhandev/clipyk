@@ -151,6 +151,8 @@ export interface ProduceOptions {
    * nothing else does.
    */
   cover?: boolean;
+  /** Optional post-render shrink target preset or size (e.g. discord, 10MB). */
+  shrink?: string;
   /** Explicit cover output path; `<out>.cover.jpg` when cover is on without one. */
   coverPath?: string;
   /** Cover layout style (`banner` default | `pill`). */

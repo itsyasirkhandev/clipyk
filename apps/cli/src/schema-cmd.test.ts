@@ -164,6 +164,14 @@ describe("schema-cmd", () => {
     expect(customJson.topic).toBe("custom-graphics");
     expect(customJson.primitives.length).toBeGreaterThan(0);
 
+    const shrinkJson = JSON.parse(capture("shrink", { json: true })) as {
+      topic: string;
+      presets: Array<{ id: string }>;
+    };
+    expect(shrinkJson.topic).toBe("shrink");
+    expect(shrinkJson.presets.map((p) => p.id)).toContain("discord");
+    expect(shrinkJson.presets.map((p) => p.id)).toContain("gif-discord");
+
     const findJson = JSON.parse(capture(undefined, { json: true, find: ["spring"] })) as {
       count: number;
     };

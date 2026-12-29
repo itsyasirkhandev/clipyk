@@ -4,6 +4,7 @@ import { type EditServer, type EditServerOptions, type SendFn } from "./edit-htt
 import { createEditContext, type EditContext } from "./edit-context";
 import { handleCoreRoute } from "./edit-routes-core";
 import { handleRenderRoute } from "./edit-routes-render";
+import { handleShrinkRoute } from "./edit-routes-shrink";
 import { handleThumbnailRoute } from "./edit-routes-thumbnail";
 import { handleYoutubeRoute } from "./edit-routes-youtube";
 import { handlePublishRoute } from "./edit-routes-publish";
@@ -24,6 +25,7 @@ type RouteGroup = (
 const ROUTE_GROUPS: readonly RouteGroup[] = [
   (ctx, req, _res, url, send) => handleCoreRoute(ctx, req, url, send),
   (ctx, req, _res, url, send) => handleRenderRoute(ctx, req, url, send),
+  (ctx, req, _res, url, send) => handleShrinkRoute(ctx, req, url, send),
   handleThumbnailRoute,
   (ctx, req, _res, url, send) => handleYoutubeRoute(ctx, req, url, send),
   (ctx, req, _res, url, send) => handlePublishRoute(ctx, req, url, send),

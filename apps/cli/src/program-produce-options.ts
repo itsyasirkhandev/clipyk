@@ -90,6 +90,10 @@ function coverStyleFlag(v: string): CoverStyleId {
 export function registerProduceOptions(cmd: Command): Command {
   cmd
     .option("-o, --out <path>", "output video path (default: <input>.clipyk.mp4)")
+    .option(
+      "--shrink <preset|size>",
+      "also write a size-capped shrunk copy beside the master (e.g. discord, whatsapp, email, 10MB, gif-discord)",
+    )
     .option("--cleanup <level>", "exact | light | standard | aggressive | tight", "standard")
     .option("--transcript <path>", "inject a transcript JSON instead of running whisper")
     .option("--no-render", "stop after writing production.json / render props")
@@ -693,6 +697,7 @@ export function parseProduceCommandOpts(
     redactStyle: opts.redactStyle,
     redactText: opts.redactText,
     redactPattern: opts.redactPattern,
+    shrink: typeof opts.shrink === "string" && opts.shrink.trim() ? opts.shrink.trim() : undefined,
   };
   return { produceOpts, render, openEditor, aspect };
 }

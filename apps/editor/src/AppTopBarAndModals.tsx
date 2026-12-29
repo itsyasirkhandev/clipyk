@@ -1,4 +1,4 @@
-import React, { useRef } from "react";
+import React, { useRef, useState } from "react";
 import { YoutubeMenuPopover } from "./YoutubeMenuPopover";
 import { cutRangeToOldClock, sceneKeyRoot } from "@clipyk/core/browser";
 import { ShortcutsModal } from "./ShortcutsModal";
@@ -12,6 +12,7 @@ import { LibraryManagerModal } from "./LibraryManagerModal";
 import { YoutubePanel } from "./YoutubePanel";
 import { CoverPanel } from "./CoverPanel";
 import { PublishPanel } from "./PublishPanel";
+import { ShrinkModal } from "./ShrinkModal";
 import { OverlayTray } from "./OverlayTray";
 import { LogoSuggestionPopover } from "./LogoSuggestionPopover";
 import { AppGraphicEditorHost } from "./AppGraphicEditorHost";
@@ -165,6 +166,25 @@ const SaveToolbarButton: React.FC<{
   );
 };
 
+const AppShrinkButton: React.FC = () => {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        className="clipyk-btn"
+        data-testid="shrink-button"
+        style={activeBorderStyle(open)}
+        onClick={() => setOpen(true)}
+        title="Shrink the video or export an animated GIF under a platform size cap"
+      >
+        Shrink
+      </button>
+      {open ? <ShrinkModal onClose={() => setOpen(false)} /> : null}
+    </>
+  );
+};
+
 const AppYoutubeMenu: React.FC<{ s: AppState }> = ({ s }) => {
   const { showPublish, setShowPublish, edits, onSave, render } = s;
   const running = Boolean(render && render.running);
@@ -181,6 +201,7 @@ const AppYoutubeMenu: React.FC<{ s: AppState }> = ({ s }) => {
       >
         Publish
       </button>
+      <AppShrinkButton />
       <SaveToolbarButton dirty={edits.dirty} running={running} onSave={onSave} />
       <AppRenderSplitButton s={s} />
     </>
@@ -379,10 +400,16 @@ export const AppTopBar: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
   );
 };
 
-const AppInfoPanelModals: React.FC<{ s: AppState }> = ({ s }) => (
+const AppQuickModals: React.FC<{ s: AppState }> = ({ s }) => (
   <>
     {s.showShortcuts ? <ShortcutsModal onClose={() => s.setShowShortcuts(false)} /> : null}
     {s.showThumbnail ? <ThumbnailPanel onClose={() => s.setShowThumbnail(false)} /> : null}
+  </>
+);
+
+const AppInfoPanelModals: React.FC<{ s: AppState }> = ({ s }) => (
+  <>
+    <AppQuickModals s={s} />
     {s.showCleanup ? (
       <CleanupPanel
         cutlist={s.cleanupCutlist}

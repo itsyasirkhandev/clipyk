@@ -49,6 +49,8 @@ const CLI_ONLY_EDIT_ROUTES = new Set<string>([
   "/api/render/cancel",
   "/api/reveal-output",
   "/api/sfx/audio",
+  "/api/shrink",
+  "/api/shrink/info",
   "/api/thumbnail/image",
   "/api/thumbnail/portrait-image",
 ]);

@@ -163,3 +163,4 @@ Only if modifying clipyk itself: requires Bun `>= 1.5`. Run `bun run test`, `bun
 - `ve track <video> --point x,y [--point x2,y2] [--fps 10] [--smooth-ms 120] [--json]` — pure-TypeScript subpixel NCC 2D point tracker with rigid transform estimation (`dx`, `dy`, `scale`, `rotationDeg`, `fitError`) for 2+ points.
 - `ve pack <workdir> [-o out.clipyk] [--include-video] [--no-prune] [--dry-run]` / `ve unpack <bundle.clipyk> [-o dir]` — portable pruned PKZIP project bundles with SHA-256 manifest verification and zip-slip protection.
 - `ve motion still|sheet|render <file.motion> --solo <id,...> --checkerboard` — isolate named `.motion` elements (`id=<name>`) on an alpha checkerboard for 2-pass visual QA.
+- `ve shrink <input> --target <preset|size> [--gif] [--dry-run] [--json]` / `ve schema shrink --json` — size-capped video and 2-pass animated GIF compression for Discord, WhatsApp, email, or exact byte caps (also available via `ve produce --shrink <preset|size>`).

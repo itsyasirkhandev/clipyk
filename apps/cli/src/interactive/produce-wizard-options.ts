@@ -177,6 +177,12 @@ const EXTRAS = [
     hint: "--youtube · you approve the thumbnail concept before render",
   },
   {
+    value: "shrink",
+    category: "Cover, Clip & YouTube",
+    label: "Also export a size-capped shrunk copy (Discord, WhatsApp, Email, GIF)",
+    hint: "--shrink",
+  },
+  {
     value: "watermark",
     category: "Cover, Clip & YouTube",
     label: 'Credit the tool with a small "made with clipyk"',
