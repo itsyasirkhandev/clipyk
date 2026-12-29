@@ -9,6 +9,7 @@ export type MainMenuChoice =
   | "edit"
   | "analyze"
   | "publish"
+  | "shrink"
   | "setup"
   | "doctor";
 
@@ -51,14 +52,20 @@ const MENU_ITEMS: readonly MenuItem[] = [
     hint: "Push finished video to social accounts via Postiz",
   },
   {
-    value: "setup",
+    value: "shrink",
     key: "6",
+    label: "Shrink a video or GIF",
+    hint: "Fit under Discord, WhatsApp, Email, or custom MB cap",
+  },
+  {
+    value: "setup",
+    key: "7",
     label: "Set up your install",
     hint: "Install or verify FFmpeg, Whisper, and models",
   },
   {
     value: "doctor",
-    key: "7",
+    key: "8",
     label: "Check what's missing",
     hint: "Run environment diagnostics",
   },
@@ -138,7 +145,7 @@ function MainMenuView({ onSelect, onCancel }: MainMenuViewProps) {
     <TuiPanel
       title="clipyk"
       subtitle="Local-first video producer"
-      footer="↑/↓ move · 1–7 quick pick · Enter confirm · Esc quit"
+      footer="↑/↓ move · 1–8 quick pick · Enter confirm · Esc quit"
     >
       <Box marginBottom={1}>
         <Text bold color={TUI_COLORS.text}>

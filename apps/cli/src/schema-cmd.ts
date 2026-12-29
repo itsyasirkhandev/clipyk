@@ -3,6 +3,7 @@ import {
   buildCustomGraphicsSchemaDoc,
   buildMotionSchemaDoc,
   buildPatchSchemaDoc,
+  buildShrinkSchemaDoc,
 } from "./schema-docs-extra";
 import {
   CAPTION_THEME_IDS,
@@ -601,6 +602,19 @@ const FIND_SCOPES: ReadonlyArray<{
         out,
       ),
   },
+  {
+    targets: ["shrink"],
+    collect: (n, out) =>
+      collectListMatches(
+        "shrink",
+        "shrink ",
+        buildShrinkSchemaDoc().presets.map(
+          (p) => `${p.id} (${p.mode}, ${Math.round(p.targetBytes / 1e6)}MB) — ${p.hint}`,
+        ),
+        n,
+        out,
+      ),
+  },
 ];
 
 function formatSchemaFindResult(
@@ -671,6 +685,7 @@ const SCHEMA_HANDLERS: Record<string, (json: boolean) => string> = {
   "motion-dsl": (json) => formatSchemaTopic(buildMotionSchemaDoc(), formatJsonSummary, json),
   "custom-graphics": (json) =>
     formatSchemaTopic(buildCustomGraphicsSchemaDoc(), formatJsonSummary, json),
+  shrink: (json) => formatSchemaTopic(buildShrinkSchemaDoc(), formatJsonSummary, json),
   all: (json) => formatSchemaTopic(buildAllSchemasDoc(), formatJsonSummary, json),
 };
 
@@ -698,7 +713,7 @@ export function runSchemaCommand(
   const handler = SCHEMA_HANDLERS[normalized];
   if (!handler) {
     throw new Error(
-      `Unknown schema topic or component "${topic}". Supported topics: scenes, <ComponentName>, patch, motion, custom-graphics, caption-choreography, caption-themes, theme, sfx-plan, screen-plan, cuts, chapters, transcribe, all`,
+      `Unknown schema topic or component "${topic}". Supported topics: scenes, <ComponentName>, patch, motion, custom-graphics, caption-choreography, caption-themes, theme, sfx-plan, screen-plan, cuts, chapters, transcribe, shrink, all`,
     );
   }
   process.stdout.write(`${handler(opts?.json === true)}\n`);

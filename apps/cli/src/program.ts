@@ -41,27 +41,38 @@ async function runAnalyzeFromMenu(program: Command): Promise<void> {
   await reenterProgramArgv(program, ["analyze", input, "--format", format]);
 }
 
-async function runRootAction(program: Command, path: string | undefined): Promise<void> {
-  const { isInteractive } = await import("./interactive/tty");
-  if (path !== undefined) {
-    if (!existsSync(path)) {
-      throw new Error(
-        `no such file or directory: ${path}\n` +
-          "  bare `clipyk <path>` produces an existing video file or clips folder;\n" +
-          "  run `clipyk --help` for the commands.",
-      );
-    }
-    if (!isInteractive()) {
-      await reenterProgramArgv(program, ["produce", path]);
-      return;
-    }
-    await runProduceWizardAndReenter(program, path);
+const WIZARD_MENU_HANDLERS: Partial<Record<string, (program: Command) => Promise<void>>> = {
+  combine: async (program) => {
+    const { combineWizard } = await import("./interactive/combine-wizard");
+    await reenterProgramArgv(program, await combineWizard());
+  },
+  analyze: runAnalyzeFromMenu,
+  shrink: async (program) => {
+    const { shrinkWizard } = await import("./interactive/shrink-wizard");
+    await reenterProgramArgv(program, await shrinkWizard());
+  },
+};
+
+async function runRootWithPath(
+  program: Command,
+  path: string,
+  interactive: boolean,
+): Promise<void> {
+  if (!existsSync(path)) {
+    throw new Error(
+      `no such file or directory: ${path}\n` +
+        "  bare `clipyk <path>` produces an existing video file or clips folder;\n" +
+        "  run `clipyk --help` for the commands.",
+    );
+  }
+  if (!interactive) {
+    await reenterProgramArgv(program, ["produce", path]);
     return;
   }
-  if (!isInteractive()) {
-    program.outputHelp();
-    return;
-  }
+  await runProduceWizardAndReenter(program, path);
+}
+
+async function runMainMenuChoice(program: Command): Promise<void> {
   const { chooseFromMenu, menuArgv } = await import("./interactive/menu");
   const choice = await chooseFromMenu();
   const direct = menuArgv(choice);
@@ -69,16 +80,26 @@ async function runRootAction(program: Command, path: string | undefined): Promis
     await reenterProgramArgv(program, direct);
     return;
   }
-  if (choice === "combine") {
-    const { combineWizard } = await import("./interactive/combine-wizard");
-    await reenterProgramArgv(program, await combineWizard());
-    return;
-  }
-  if (choice === "analyze") {
-    await runAnalyzeFromMenu(program);
+  const wizard = WIZARD_MENU_HANDLERS[choice];
+  if (wizard) {
+    await wizard(program);
     return;
   }
   await runProduceWizardAndReenter(program);
+}
+
+async function runRootAction(program: Command, path: string | undefined): Promise<void> {
+  const { isInteractive } = await import("./interactive/tty");
+  const interactive = isInteractive();
+  if (path !== undefined) {
+    await runRootWithPath(program, path, interactive);
+    return;
+  }
+  if (!interactive) {
+    program.outputHelp();
+    return;
+  }
+  await runMainMenuChoice(program);
 }
 
 async function runBareProduceCommand(program: Command, command: Command): Promise<void> {

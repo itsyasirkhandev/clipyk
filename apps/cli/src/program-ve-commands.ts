@@ -4,6 +4,7 @@ import type { Command } from "commander";
 import { z } from "zod/v4";
 import { AudioEnhancePresetSchema } from "@clipyk/core";
 import { runAudioCommand } from "./audio";
+import { runShrinkCommand } from "./shrink";
 import { runRelightCommand } from "./relight";
 import { writeFile } from "node:fs/promises";
 import { runDiagramCommand } from "./diagram";
@@ -120,7 +121,7 @@ export function registerVeCommands(program: Command): void {
     .description("print machine-readable JSON schemas and component limits for agent authoring")
     .argument(
       "[topic]",
-      "schema topic or component name: scenes | <ComponentName> | patch | motion | custom-graphics | caption-choreography | caption-themes | theme | sfx-plan | screen-plan | cuts | chapters | transcribe | all",
+      "schema topic or component name: scenes | <ComponentName> | patch | motion | custom-graphics | shrink | caption-choreography | caption-themes | theme | sfx-plan | screen-plan | cuts | chapters | transcribe | all",
       "scenes",
     )
     .option(
@@ -610,6 +611,54 @@ export function registerVeCommands(program: Command): void {
         searchRadius: opts.searchRadius,
         smoothMs: opts.smoothMs,
         out: opts.out,
+        json: opts.json === true,
+      });
+    });
+
+  program
+    .command("shrink")
+    .description(
+      "shrink a video or animated GIF to fit under a platform or byte cap (Discord, WhatsApp, Email, custom MB)",
+    )
+    .argument("<input>", "input video file")
+    .option(
+      "--target <preset|size>",
+      "target preset (discord, discord-nitro, whatsapp, whatsapp-light, messenger, email, instagram, gif-discord, gif-4mb, gif-2mb) or size (e.g. 10MB, 8M)",
+    )
+    .option("--gif", "export a 2-pass size-capped animated GIF", false)
+    .option("-o, --out <path>", "output file path")
+    .option("--codec <codec>", "video codec: h264 | h265 | av1 | vp9")
+    .option("--container <ext>", "container: mp4 | mov | mkv | webm | gif")
+    .option("--res <height>", "resolution: auto | source | 2160 | 1440 | 1080 | 720 | 540 | 480")
+    .option("--fps <n>", "frame rate: auto | 60 | 30 | 24 | 15 | 12 | 10")
+    .option("--quality <level>", "quality mode (when no target cap): low | medium | high")
+    .option("--trim <start:end>", "trim window in seconds, e.g. 2:15 or 5:")
+    .option("--no-audio", "strip audio track")
+    .option("--no-gpu", "force CPU encoding instead of hardware acceleration")
+    .option("--no-copy", "always re-encode even when file already fits under target")
+    .option(
+      "--clipboard",
+      "copy finished file to OS clipboard for direct Ctrl+V / Cmd+V paste",
+      false,
+    )
+    .option("--dry-run", "compute plan and quality estimate without encoding", false)
+    .option("--json", "print JSON result to stdout", false)
+    .action(async (input: string, opts) => {
+      await runShrinkCommand(input, {
+        target: opts.target,
+        gif: opts.gif === true,
+        out: opts.out,
+        codec: opts.codec,
+        container: opts.container,
+        res: opts.res,
+        fps: opts.fps,
+        quality: opts.quality,
+        trim: opts.trim,
+        audio: opts.audio,
+        gpu: opts.gpu,
+        copy: opts.copy,
+        clipboard: opts.clipboard === true,
+        dryRun: opts.dryRun === true,
         json: opts.json === true,
       });
     });

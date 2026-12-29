@@ -257,3 +257,7 @@ export * from "./screen-focus";
 export * from "./isometric-diagram-schema";
 
 export * from "./sfx-match";
+// Pure shrink planner & platform size presets — zero node built-ins so the web
+// editor previews the exact same resolution/fps/quality verdict the CLI uses.
+export * from "./shrink/presets";
+export * from "./shrink/plan";

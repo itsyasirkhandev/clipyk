@@ -1,4 +1,9 @@
-import { PatchActionSchema } from "@clipyk/core";
+import {
+  PatchActionSchema,
+  SHRINK_PRESETS,
+  ShrinkCodecSchema,
+  ShrinkContainerSchema,
+} from "@clipyk/core";
 import { z } from "zod/v4";
 
 export function buildPatchSchemaDoc() {
@@ -112,6 +117,29 @@ export function buildCustomGraphicsSchemaDoc() {
       "1. Read .agents/skills/custom-video-graphics/SKILL.md and video-graphics-and-editing-taste/SKILL.md",
       "2. Author a deterministic renderFrame(frameIdx, ctx) script using @clipyk/renderer",
       "3. Inspect contact sheet + full-res stills (and --solo for overlays) before final MP4/ProRes render",
+    ],
+  };
+}
+
+export function buildShrinkSchemaDoc() {
+  return {
+    topic: "shrink" as const,
+    description:
+      "Deterministic video and GIF byte-cap shrinking via `ve shrink <input>` or `ve produce --shrink <preset|size>`. Uses iterative bitrate planning, GPU hardware acceleration with 2-pass CPU fallback, HDR tonemapping, metadata stripping, and stream-copy fast paths.",
+    presets: Object.values(SHRINK_PRESETS).map((p) => ({
+      id: p.id,
+      label: p.label,
+      targetBytes: p.targetBytes,
+      mode: p.mode,
+      hint: p.hint,
+    })),
+    codecs: ShrinkCodecSchema.options,
+    containers: ShrinkContainerSchema.options,
+    cliCommands: [
+      "ve shrink <input> --target discord --json",
+      "ve shrink <input> --target 10MB --codec h265 -o out-10mb.mp4",
+      "ve shrink <input> --target 8MB --gif --dry-run --json",
+      "ve produce <input> --shrink discord -o out.mp4",
     ],
   };
 }

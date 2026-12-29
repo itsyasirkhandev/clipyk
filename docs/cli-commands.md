@@ -8,21 +8,22 @@ All commands can be run as `clipyk <command> ...` (when installed globally) or f
 
 ## Quick Command Matrix
 
-| Command                          | Purpose                                                                                                                                                              | Non-Interactive Safe?                       |
-| :------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------ |
-| `clipyk [path]`                  | Root entry point. With `[path]` on a non-TTY, runs `produce <path>`. On a TTY, opens the interactive menu or produce wizard.                                         | Yes (when `[path]` is given)                |
-| `clipyk produce [input]`         | Full pipeline: transcribe, analyze, cut silences/fillers/retakes, generate captions/graphics, and render final video.                                                | Yes (pass `<input>` and `--no-open-editor`) |
-| `clipyk transcribe <input>`      | Run pipeline up to transcript and cut report only (no render, no mezzanine).                                                                                         | Yes                                         |
-| `clipyk analyze <input>`         | Alias: `analyse`. Export planned cuts as NLE markers or a raw cut clip (`fcpxml`, `resolve-edl`, `premiere-xml`, `premiere-project`, `cut-clip`). No render, no LLM. | Yes                                         |
-| `clipyk separate [video]`        | Split a video into a silent video track and a standalone audio file for external audio enhancement.                                                                  | Yes (pass `<video>`)                        |
-| `clipyk combine [video] [audio]` | Mux a silent video with an enhanced audio track into a combined video.                                                                                               | Yes (pass both `<video>` and `<audio>`)     |
-| `clipyk edit [workdir]`          | Launch the local web editor UI for a produced workdir (or project picker if omitted).                                                                                | Starts long-running HTTP server             |
-| `clipyk cover [workdir]`         | Regenerate a workdir's cover JPEG (new headline and/or new frame) in seconds without re-rendering the video.                                                         | Yes                                         |
-| `clipyk publish [workdir]`       | Publish or schedule the finished render to social accounts via a self-hosted Postiz instance.                                                                        | Yes (pass `-y` and `--accounts` or `--all`) |
-| `clipyk studio <renderProps>`    | Deprecated: Remotion Studio was removed from `@clipyk/renderer`; prints guidance to run `clipyk edit <workdir>` instead.                                             | Yes (exits with code 1)                     |
-| `clipyk setup`                   | Install ffmpeg, whisper.cpp, and a transcription model into `~/.clipyk`.                                                                                             | Yes (pass `-y` and optionally `--skip-llm`) |
-| `clipyk doctor`                  | Check all prerequisites (ffmpeg, whisper, models, LLM providers, editor build) and exit `1` if any check fails.                                                      | Yes                                         |
-| `clipyk telemetry [action]`      | Show or change anonymous usage telemetry (`on`, `off`, `status`).                                                                                                    | Yes                                         |
+| Command                          | Purpose                                                                                                                                                              | Non-Interactive Safe?                         |
+| :------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------- |
+| `clipyk [path]`                  | Root entry point. With `[path]` on a non-TTY, runs `produce <path>`. On a TTY, opens the interactive menu or produce wizard.                                         | Yes (when `[path]` is given)                  |
+| `clipyk produce [input]`         | Full pipeline: transcribe, analyze, cut silences/fillers/retakes, generate captions/graphics, and render final video.                                                | Yes (pass `<input>` and `--no-open-editor`)   |
+| `clipyk transcribe <input>`      | Run pipeline up to transcript and cut report only (no render, no mezzanine).                                                                                         | Yes                                           |
+| `clipyk analyze <input>`         | Alias: `analyse`. Export planned cuts as NLE markers or a raw cut clip (`fcpxml`, `resolve-edl`, `premiere-xml`, `premiere-project`, `cut-clip`). No render, no LLM. | Yes                                           |
+| `clipyk separate [video]`        | Split a video into a silent video track and a standalone audio file for external audio enhancement.                                                                  | Yes (pass `<video>`)                          |
+| `clipyk combine [video] [audio]` | Mux a silent video with an enhanced audio track into a combined video.                                                                                               | Yes (pass both `<video>` and `<audio>`)       |
+| `clipyk edit [workdir]`          | Launch the local web editor UI for a produced workdir (or project picker if omitted).                                                                                | Starts long-running HTTP server               |
+| `clipyk cover [workdir]`         | Regenerate a workdir's cover JPEG (new headline and/or new frame) in seconds without re-rendering the video.                                                         | Yes                                           |
+| `clipyk publish [workdir]`       | Publish or schedule the finished render to social accounts via a self-hosted Postiz instance.                                                                        | Yes (pass `-y` and `--accounts` or `--all`)   |
+| `clipyk shrink <input>`          | Shrink a video or export an animated GIF under a platform preset or exact byte cap with automatic resolution step-down and closed-loop bitrate retry.                | Yes (pass `--target` and optionally `--json`) |
+| `clipyk studio <renderProps>`    | Deprecated: Remotion Studio was removed from `@clipyk/renderer`; prints guidance to run `clipyk edit <workdir>` instead.                                             | Yes (exits with code 1)                       |
+| `clipyk setup`                   | Install ffmpeg, whisper.cpp, and a transcription model into `~/.clipyk`.                                                                                             | Yes (pass `-y` and optionally `--skip-llm`)   |
+| `clipyk doctor`                  | Check all prerequisites (ffmpeg, whisper, models, LLM providers, editor build) and exit `1` if any check fails.                                                      | Yes                                           |
+| `clipyk telemetry [action]`      | Show or change anonymous usage telemetry (`on`, `off`, `status`).                                                                                                    | Yes                                           |
 
 ---
 
@@ -198,10 +199,11 @@ clipyk produce <input> [options]
 
 #### Editor Handoff
 
-| Flag                                 | Values / Type | Default                                 | Description                                                                                    |
-| :----------------------------------- | :------------ | :-------------------------------------- | :--------------------------------------------------------------------------------------------- |
-| `--open-editor` / `--no-open-editor` | Boolean       | Config `openEditorAfterProduce` (`ask`) | Force opening the web editor after `produce` finishes, or suppress both opening and prompting. |
-| `--editor-port <n>`                  | Port integer  | `5174`                                  | Port for the editor server started by `--open-editor` or `--review`.                           |
+| Flag                                 | Values / Type  | Default                                 | Description                                                                                                                |
+| :----------------------------------- | :------------- | :-------------------------------------- | :------------------------------------------------------------------------------------------------------------------------- |
+| `--open-editor` / `--no-open-editor` | Boolean        | Config `openEditorAfterProduce` (`ask`) | Force opening the web editor after `produce` finishes, or suppress both opening and prompting.                             |
+| `--editor-port <n>`                  | Port integer   | `5174`                                  | Port for the editor server started by `--open-editor` or `--review`.                                                       |
+| `--shrink <preset\|size>`            | Preset or size | Off                                     | After rendering, also create a size-capped companion file (e.g. `discord`, `whatsapp`, `email`, `gif-discord`, or `10MB`). |
 
 ---
 
@@ -743,6 +745,24 @@ Bundle a clipyk workdir into a single self-contained `.clipyk` PKZIP archive wit
 
 - `ve pack <workdir>`: writes `<workdir>.clipyk` (override with `-o <path>`). Automatically prunes unreferenced assets, contact sheets, and temp caches unless `--no-prune` is passed. Pass `--include-video` to bundle source video files, `--dry-run` to preview packed vs. pruned counts/bytes, and `--json` for structured output.
 - `ve unpack <bundle.clipyk> [-o <dir>] [--json]`: extracts into `<dir>` with zip-slip path-traversal protection and SHA-256 verification for every file in the manifest.
+
+### `ve shrink <input>` (or `clipyk shrink <input>`)
+
+Shrink any video or export an animated GIF to fit under a platform preset or exact byte cap (ported from [KingMrock/video-shrink](https://github.com/KingMrock/video-shrink), MIT). Automatically steps down resolution along a crisp ladder, strips metadata, uses a stream-copy fast path when already under cap, detects hardware encoders (NVENC, VideoToolbox, QSV, AMF, VAAPI), and runs closed-loop weigh-and-retry encoding (plus an underfill sharpness pass when the first encode lands well under budget).
+
+- `--target <preset|size>` / `-t <preset|size>`: target preset (`discord` 20 MB, `discord-nitro` 50 MB, `whatsapp` 64 MB, `whatsapp-light` 16 MB, `messenger` 25 MB, `email` 18 MB, `instagram` 95 MB, `gif-discord` 8 MB, `gif-4mb` 4 MB, `gif-2mb` 2 MB) or explicit size (`10MB`, `5MB`, `500KB`). Default: `discord` (or `gif-discord` with `--gif`).
+- `--gif`: export an animated GIF using 2-pass palette generation with automatic FPS and resolution retry.
+- `-o, --out <path>`: output file path (defaults to `<input>-shrunk.<ext>`).
+- `--codec <h264|h265|av1|vp9>`: video codec (default `h264`).
+- `--container <mp4|mkv|webm|mov>`: output container (default `mp4`, or `webm` for `vp9`).
+- `--res <auto|source|1080|720|540|480|360>`: resolution cap (default `auto`).
+- `--fps <auto|60|30|24|15>`: frame rate cap (default `auto`).
+- `--quality <high|balanced|small>`: constant-quality mode instead of a byte cap.
+- `--trim <start:end>`: trim range in seconds (e.g. `2:15` or `5:`).
+- `--no-audio` / `--no-gpu` / `--no-copy`: strip audio, force CPU 2-pass encoding, or force re-encoding even if already under cap.
+- `--clipboard`: copy the resulting file to the system clipboard (macOS, Windows, Linux).
+- `--dry-run`: compute and print the deterministic shrink plan without encoding.
+- `--json`: emit structured JSON output for agent automation (inspect full schema via `ve schema shrink --json`).
 
 ## Creator Shorts Layouts & Components (Mehul-Style Parity)
 

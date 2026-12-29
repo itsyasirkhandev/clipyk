@@ -115,6 +115,8 @@ export interface ProduceExtras {
   coverStyle?: CoverStyleId;
   /** Overlay the cover image on opening frames (`--cover-in-video`). */
   coverInVideo?: boolean;
+  /** Optional post-render shrink target (`--shrink <preset|size>`). */
+  shrink?: string;
 }
 
 export interface ProduceAnswers {
@@ -194,6 +196,7 @@ function appendRedactionAndOutputFlags(argv: string[], e: ProduceExtras): void {
   pushIf(argv, e.screenTaste === true, "--screen-taste");
   pushVal(argv, "--instructions", e.instructions);
   pushIf(argv, e.youtube === true, "--youtube");
+  pushVal(argv, "--shrink", e.shrink);
   pushVal(argv, "--audience", e.audience);
   pushVal(argv, "--portrait", e.portrait);
   pushVal(argv, "--thumbnail-brief", e.thumbnailBrief);

@@ -10,7 +10,10 @@ import {
   YoutubePackSchema,
   coverDecision,
   coverHeadline,
+  formatShrinkBytes,
   formatYoutubeMarkdown,
+  parseShrinkTarget,
+  shrinkVideo,
   generateThumbnailImage,
   generateYoutubePack,
   loadConfig,
@@ -387,12 +390,31 @@ async function runYoutubeAndThumbnailOutputs(
   return { youtubeMdPath, thumbnailPath: thumbnail?.path };
 }
 
+async function maybeRunPostShrink(args: PostRenderStageArgs): Promise<void> {
+  const target = args.opts.shrink;
+  if (!target) return;
+  const parsedTarget = parseShrinkTarget(target);
+  const shrinkExt = parsedTarget.mode === "gif" ? ".gif" : ".mp4";
+  const slug = target.toLowerCase().replace(/[^a-z0-9.-]+/g, "-");
+  const shrinkOut = artifactPath(args.outPath, `.shrunk-${slug}${shrinkExt}`);
+  const shrinkRes = await shrinkVideo(args.tools, args.outPath, {
+    mode: parsedTarget.mode,
+    targetBytes: parsedTarget.targetBytes,
+    outputPath: shrinkOut,
+  });
+  console.log(
+    `✓ shrunk (${target}) → ${shrinkRes.outputPath} (${formatShrinkBytes(shrinkRes.inputBytes)} → ${formatShrinkBytes(shrinkRes.outputBytes)})`,
+  );
+}
+
 export async function runPostRenderStage(args: PostRenderStageArgs): Promise<ProduceResult> {
   const { opts, work, outPath, sourceDuration, provider, providerName, map, scenes, phases } = args;
   if (!args.skipCoverRender) {
     await maybeRenderCoverImage(args);
   }
   const { youtubeMdPath, thumbnailPath } = await runYoutubeAndThumbnailOutputs(args);
+
+  await maybeRunPostShrink(args);
 
   console.log(formatPhaseLine(phases.timings(), phases.totalMs()));
   console.log(`✓ done → ${outPath}`);

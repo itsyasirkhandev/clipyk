@@ -8,6 +8,7 @@
 - `edit-transcript-captions` edits words in the transcript panel and persists updates into `overrides.json` so re-renders pick them up.
 - `edit-framing-zoom` adjusts framing, crop, and zoom regions with live preview and persisted overrides.
 - `edit-cover-preview` previews and regenerates covers on the correct source/final clock without a full video re-render.
+- `edit-shrink-modal` exposes `GET /api/shrink/info`, `POST /api/shrink`, and the top-bar **Shrink** modal to compress the project's render under a platform preset or custom byte cap.
 - `edit-standalone-html` bundles a single-file local-streaming HTML editor via `bun ./scripts/build-standalone-editor.ts --workdir <workdir> -o <out.html>`.
 
 ## How to get to it (user POV)

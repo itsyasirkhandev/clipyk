@@ -102,6 +102,7 @@ Present **all 5 agent-applicable Extras categories** from `produce-wizard-option
    - Generate a cover image file (`--cover`, layout style `banner` | `pill`)
    - Overlay cover image on opening frames (`--cover-in-video`)
    - YouTube pack: SEO metadata + thumbnail/chapters (`<out>.youtube.md` + `chapters.json`)
+   - Shrink output under a platform or byte cap (`--shrink`: `discord`, `whatsapp`, `email`, `gif-discord`, or custom like `10MB`)
    - Credit the tool with a small "made with clipyk" (`--watermark`)
 6. **Launch / Delivery Mode** *(matching `REVIEW_OPTIONS`)*:
    - `Review the cut first` — preview plan / standalone interactive web editor before rendering (`--plan-only` + `bun run build:standalone --workdir <workdir> -o editor.html`; omit `--embed-video` for large >100 MB videos so users stream the local file from disk instead of bloating the HTML)
@@ -119,6 +120,7 @@ Mirror `produce-wizard.ts`'s follow-up prompts for any selected extra that needs
 - **Cover image (`--cover`)** → layout style (`banner` | `pill`)
 - **Highlight clip (`--clip-window`)** → transcript word-index range `startWord:endWord` (e.g. `0:195`)
 - **YouTube pack** → optional channel audience, portrait photo path, and thumbnail brief
+- **Shrink (`--shrink`)** → platform preset (`discord`, `whatsapp`, `email`, `gif-discord`, etc.) or custom size (e.g. `10MB`)
 - **Text extras** → `--speaker`, `--dictionary` (comma-separated terms), `--blooper-marker` word, or `--whisper-language` (including Urdu → Roman Urdu transliteration if desired)
 
 ### Anti-Confusion Guardrails
@@ -147,7 +149,7 @@ Mirror `produce-wizard.ts`'s follow-up prompts for any selected extra that needs
    ```sh
    ve produce <input>      --no-llm      --no-open-editor      --aspect <aspect>      --resolution <resolution>      --cleanup <cleanup>      -o <out.mp4>
    ```
-   *(Pass only the flags and agent-authored JSON files chosen for this run: `--transcript`, `--cuts`, `--caption-choreography`, `--scenes`, `--sfx-plan`, `--screen-plan`, `--chapters`, `--clip-window`, `--caption-theme`, `--no-captions`, `--audio-enhance`, `--color-grade`, `--source-fit`, `--no-jump-cuts`, `--no-zoom`, `--subject-tracking`, `--source-is-edited`, `--redact`, `--redact-pii`, `--redact-style`, `--redact-text`, `--cover`, `--cover-style`, `--cover-in-video`, `--watermark`, `--speaker`, `--dictionary`, `--blooper-marker`.)*
+   *(Pass only the flags and agent-authored JSON files chosen for this run: `--transcript`, `--cuts`, `--caption-choreography`, `--scenes`, `--sfx-plan`, `--screen-plan`, `--chapters`, `--clip-window`, `--caption-theme`, `--no-captions`, `--audio-enhance`, `--color-grade`, `--source-fit`, `--no-jump-cuts`, `--no-zoom`, `--subject-tracking`, `--source-is-edited`, `--redact`, `--redact-pii`, `--redact-style`, `--redact-text`, `--cover`, `--cover-style`, `--cover-in-video`, `--shrink`, `--watermark`, `--speaker`, `--dictionary`, `--blooper-marker`.)*
 
 ## Step 3: Mandatory Post-Render Full-Timeline Audit (Before Delivering)
 
