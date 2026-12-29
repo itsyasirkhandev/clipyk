@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { describe, expect, test } from "vite-plus/test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -139,67 +140,75 @@ describe("planShrink", () => {
   });
 });
 
+const hasFfmpeg =
+  spawnSync("ffmpeg", ["-version"], { stdio: "ignore" }).status === 0 &&
+  spawnSync("ffprobe", ["-version"], { stdio: "ignore" }).status === 0;
+
 describe("shrinkVideo (real FFmpeg)", () => {
-  test("shrinks a synthetic clip under target bytes and produces a size-capped GIF", async () => {
-    const work = await mkdtemp(join(tmpdir(), "clipyk-shrink-test-"));
-    try {
-      const src = join(work, "source.mp4");
-      await run("ffmpeg", [
-        "-y",
-        "-f",
-        "lavfi",
-        "-i",
-        "testsrc2=s=1280x720:r=30:d=3",
-        "-f",
-        "lavfi",
-        "-i",
-        "sine=frequency=440:duration=3",
-        "-c:v",
-        "libx264",
-        "-preset",
-        "ultrafast",
-        "-crf",
-        "10",
-        "-pix_fmt",
-        "yuv420p",
-        "-c:a",
-        "aac",
-        "-b:a",
-        "128k",
-        src,
-      ]);
+  test.skipIf(!hasFfmpeg)(
+    "shrinks a synthetic clip under target bytes and produces a size-capped GIF",
+    async () => {
+      const work = await mkdtemp(join(tmpdir(), "clipyk-shrink-test-"));
+      try {
+        const src = join(work, "source.mp4");
+        await run("ffmpeg", [
+          "-y",
+          "-f",
+          "lavfi",
+          "-i",
+          "testsrc2=s=1280x720:r=30:d=3",
+          "-f",
+          "lavfi",
+          "-i",
+          "sine=frequency=440:duration=3",
+          "-c:v",
+          "libx264",
+          "-preset",
+          "ultrafast",
+          "-crf",
+          "10",
+          "-pix_fmt",
+          "yuv420p",
+          "-c:a",
+          "aac",
+          "-b:a",
+          "128k",
+          src,
+        ]);
 
-      const tools = { ffmpegPath: "ffmpeg", ffprobePath: "ffprobe" };
-      const outMp4 = join(work, "out-300kb.mp4");
-      const mp4Res = await shrinkVideo(tools, src, {
-        mode: "size",
-        targetBytes: 300_000,
-        gpu: false,
-        outputPath: outMp4,
-      });
-      expect(mp4Res.outputBytes).toBeLessThanOrEqual(300_000);
-      expect(mp4Res.copied).toBe(false);
-      expect(mp4Res.outputPath).toBe(outMp4);
+        const tools = { ffmpegPath: "ffmpeg", ffprobePath: "ffprobe" };
+        const outMp4 = join(work, "out-300kb.mp4");
+        const mp4Res = await shrinkVideo(tools, src, {
+          mode: "size",
+          targetBytes: 300_000,
+          gpu: false,
+          outputPath: outMp4,
+        });
+        expect(mp4Res.outputBytes).toBeLessThanOrEqual(300_000);
+        expect(mp4Res.copied).toBe(false);
+        expect(mp4Res.outputPath).toBe(outMp4);
 
-      const copyOut = join(work, "out-copy.mp4");
-      const copyRes = await shrinkVideo(tools, outMp4, {
-        mode: "size",
-        targetBytes: 5_000_000,
-        outputPath: copyOut,
-      });
-      expect(copyRes.copied).toBe(true);
-      expect(copyRes.encoder).toBe("stream-copy");
+        const copyOut = join(work, "out-copy.mp4");
+        const copyRes = await shrinkVideo(tools, outMp4, {
+          mode: "size",
+          targetBytes: 5_000_000,
+          outputPath: copyOut,
+        });
+        expect(copyRes.copied).toBe(true);
+        expect(copyRes.encoder).toBe("stream-copy");
 
-      const outGif = join(work, "out.gif");
-      const gifRes = await shrinkVideo(tools, src, {
-        mode: "gif",
-        targetBytes: 800_000,
-        outputPath: outGif,
-      });
-      expect(gifRes.container).toBe("gif");
-      expect(gifRes.outputBytes).toBeLessThanOrEqual(800_000);
-    } finally {
-      await rm(work, { recursive: true, force: true });
-    }
-  }, 30_000);
+        const outGif = join(work, "out.gif");
+        const gifRes = await shrinkVideo(tools, src, {
+          mode: "gif",
+          targetBytes: 800_000,
+          outputPath: outGif,
+        });
+        expect(gifRes.container).toBe("gif");
+        expect(gifRes.outputBytes).toBeLessThanOrEqual(800_000);
+      } finally {
+        await rm(work, { recursive: true, force: true });
+      }
+    },
+    30_000,
+  );
 });
