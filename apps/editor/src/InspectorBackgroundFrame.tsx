@@ -234,6 +234,8 @@ function readFileAsDataUrl(file: File): Promise<string | null> {
   });
 }
 
+const MEDIA_BG_KINDS: ReadonlySet<BackgroundKind> = new Set(["image", "video"]);
+
 export const BackgroundFrameSection: React.FC<{ edits: ReturnType<typeof useEdits> }> = ({
   edits,
 }) => {
@@ -278,12 +280,11 @@ export const BackgroundFrameSection: React.FC<{ edits: ReturnType<typeof useEdit
   // Remove is the way back to a plain full-bleed video.
   const selectBackground = (kind: BackgroundKind): void => {
     setSelectedTab(kind);
-    const seed = active ? base : defaultFrameStyle();
-    if (kind === "image" || kind === "video") {
-      if (!active) edits.setFrameStyle(seed);
-      return;
-    }
-    edits.setFrameStyle({ ...seed, background: seedBackground(kind) });
+    const next = active ? base : defaultFrameStyle();
+    const nextBg = MEDIA_BG_KINDS.has(kind)
+      ? next.background
+      : seedBackground(kind as "color" | "gradient" | "wallpaper");
+    edits.setFrameStyle({ ...next, background: nextBg });
   };
   const uploadBackground = (file: File): void => {
     void (async () => {
