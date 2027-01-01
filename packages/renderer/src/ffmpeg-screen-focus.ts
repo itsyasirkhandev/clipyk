@@ -149,16 +149,61 @@ function appendZoomPass(
   return outLabel;
 }
 
+export function hasActiveScreenFocusZoom(screenFocus?: readonly ResolvedScreenFocus[]): boolean {
+  return (screenFocus ?? []).some(
+    (c) => isValidFocusCue(c) && hasZoom(c.kind) && c.zoomScale > 1.001,
+  );
+}
+
 /**
- * Append screen-recording focus filters (spotlight/box highlights + smooth
- * region zoom) onto `inputLabel` at source resolution, AFTER redactions so
- * blurred PII stays redacted even when zoomed in.
+ * Map normalized source-space screen-focus rectangles into full-canvas
+ * normalized coordinates so post-stage zoom scales the entire output canvas
+ * (including any background frame or blurred `--source-fit contain` backdrop)
+ * around the exact UI element in the inset recording.
  */
-export function appendScreenFocusFilters(
+export function mapScreenFocusToCanvas(
+  screenFocus: readonly ResolvedScreenFocus[] | undefined,
+  sourceSize: { width: number; height: number } | undefined,
+  canvasSize: { width: number; height: number },
+  contentBox?: { x: number; y: number; width: number; height: number },
+): ResolvedScreenFocus[] {
+  const valid = (screenFocus ?? []).filter(isValidFocusCue);
+  if (valid.length === 0) return [];
+  if (canvasSize.width <= 0 || canvasSize.height <= 0) return valid;
+
+  const box = contentBox ?? { x: 0, y: 0, width: canvasSize.width, height: canvasSize.height };
+  let fitX = box.x;
+  let fitY = box.y;
+  let fitW = box.width;
+  let fitH = box.height;
+
+  if (sourceSize && sourceSize.width > 0 && sourceSize.height > 0) {
+    const scale = Math.min(box.width / sourceSize.width, box.height / sourceSize.height);
+    fitW = sourceSize.width * scale;
+    fitH = sourceSize.height * scale;
+    fitX = box.x + (box.width - fitW) / 2;
+    fitY = box.y + (box.height - fitH) / 2;
+  }
+
+  return valid.map((cue) => ({
+    ...cue,
+    rect: {
+      x: Math.min(1, Math.max(0, (fitX + cue.rect.x * fitW) / canvasSize.width)),
+      y: Math.min(1, Math.max(0, (fitY + cue.rect.y * fitH) / canvasSize.height)),
+      w: Math.min(1, Math.max(0.0001, (cue.rect.w * fitW) / canvasSize.width)),
+      h: Math.min(1, Math.max(0.0001, (cue.rect.h * fitH) / canvasSize.height)),
+    },
+  }));
+}
+
+/**
+ * Append screen-recording spotlight/box highlights onto `inputLabel` at source
+ * resolution, AFTER redactions so blurred PII stays redacted.
+ */
+export function appendScreenFocusHighlights(
   filterParts: string[],
   inputLabel: string,
   screenFocus?: readonly ResolvedScreenFocus[],
-  sourceSize?: { width: number; height: number },
 ): string {
   const valid = (screenFocus ?? []).filter(isValidFocusCue);
   if (valid.length === 0) return inputLabel;
@@ -169,18 +214,47 @@ export function appendScreenFocusFilters(
     if (!hasHighlight(cue.kind)) continue;
     curLabel = appendHighlightCue(filterParts, curLabel, cue, hlIdx++);
   }
+  return curLabel;
+}
 
-  const zoomCues = valid.filter((c) => hasZoom(c.kind) && c.zoomScale > 1.001);
+/**
+ * Append smooth screen-focus zoom onto the full output canvas `inputLabel`
+ * (post-stage, after any background frame or `--source-fit contain` backdrop
+ * is composited, and before scene graphics/overlays/captions).
+ */
+export function appendScreenFocusZoomFilters(
+  filterParts: string[],
+  inputLabel: string,
+  screenFocus?: readonly ResolvedScreenFocus[],
+  canvasSize?: { width: number; height: number },
+): string {
+  const zoomCues = (screenFocus ?? []).filter(
+    (c) => isValidFocusCue(c) && hasZoom(c.kind) && c.zoomScale > 1.001,
+  );
   if (
     zoomCues.length > 0 &&
-    sourceSize &&
-    Number.isFinite(sourceSize.width) &&
-    Number.isFinite(sourceSize.height) &&
-    sourceSize.width >= 2 &&
-    sourceSize.height >= 2
+    canvasSize &&
+    Number.isFinite(canvasSize.width) &&
+    Number.isFinite(canvasSize.height) &&
+    canvasSize.width >= 2 &&
+    canvasSize.height >= 2
   ) {
-    curLabel = appendZoomPass(filterParts, curLabel, zoomCues, sourceSize);
+    return appendZoomPass(filterParts, inputLabel, zoomCues, canvasSize);
   }
+  return inputLabel;
+}
 
-  return curLabel;
+/**
+ * Append screen-recording focus filters (spotlight/box highlights + smooth
+ * region zoom) onto `inputLabel` at `sourceSize`, AFTER redactions so
+ * blurred PII stays redacted even when zoomed in.
+ */
+export function appendScreenFocusFilters(
+  filterParts: string[],
+  inputLabel: string,
+  screenFocus?: readonly ResolvedScreenFocus[],
+  sourceSize?: { width: number; height: number },
+): string {
+  const highlighted = appendScreenFocusHighlights(filterParts, inputLabel, screenFocus);
+  return appendScreenFocusZoomFilters(filterParts, highlighted, screenFocus, sourceSize);
 }

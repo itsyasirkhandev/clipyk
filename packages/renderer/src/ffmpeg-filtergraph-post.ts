@@ -1,5 +1,6 @@
 import { escapeFilterPath } from "./ffmpeg-subtitles";
-import type { ZoomRegion } from "@clipyk/core/browser";
+import type { ResolvedScreenFocus, ZoomRegion } from "@clipyk/core/browser";
+import { appendScreenFocusZoomFilters } from "./ffmpeg-screen-focus";
 import { appendZoomRegionFilters, type EdlZoomParams } from "./ffmpeg-zoom-regions";
 import type { FfmpegCoverSpec } from "./ffmpeg-effects";
 import type { FfmpegSceneGraphicSpec } from "./ffmpeg-scenes";
@@ -453,6 +454,7 @@ export function appendPostStagePipeline(params: {
   overlays?: readonly FfmpegOverlaySpec[];
   watermark?: FfmpegWatermarkSpec;
   coverInVideo?: FfmpegCoverSpec;
+  screenFocus?: readonly ResolvedScreenFocus[];
   zoomRegions?: readonly ZoomRegion[];
   edlZoom?: EdlZoomParams;
 }): {
@@ -463,9 +465,15 @@ export function appendPostStagePipeline(params: {
   coverInput?: string;
 } {
   const fps = resolvePositiveFps(params.fps);
-  let curLabel = appendZoomRegionFilters(
+  let curLabel = appendScreenFocusZoomFilters(
     params.filterParts,
     params.stageOutLabel,
+    params.screenFocus,
+    { width: params.width, height: params.height },
+  );
+  curLabel = appendZoomRegionFilters(
+    params.filterParts,
+    curLabel,
     params.zoomRegions,
     params.width,
     params.height,

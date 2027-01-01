@@ -5,7 +5,11 @@ import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import type { ResolvedRedaction, ResolvedScreenFocus } from "@clipyk/core/browser";
 import { buildFfmpegFilterGraph } from "../src/ffmpeg-filtergraph";
-import { appendScreenFocusFilters, clampZoomScaleToRect } from "../src/ffmpeg-screen-focus";
+import {
+  appendScreenFocusFilters,
+  clampZoomScaleToRect,
+  mapScreenFocusToCanvas,
+} from "../src/ffmpeg-screen-focus";
 
 const hasFfmpeg = spawnSync("ffmpeg", ["-version"], { stdio: "ignore" }).status === 0;
 
@@ -168,5 +172,64 @@ describe("ffmpeg-screen-focus", () => {
     );
     const zoomFilter = parts.find((p) => p.includes("eval=frame")) ?? "";
     expect(zoomFilter).toContain("0.0638*");
+  });
+
+  it("maps source rects to full-canvas coordinates and zooms the entire framed canvas (with background) post-stage", () => {
+    const mapped = mapScreenFocusToCanvas(
+      [spotlightZoom],
+      { width: 1280, height: 1024 },
+      { width: 1920, height: 1080 },
+      { x: 345, y: 48, width: 1230, height: 984 },
+    );
+    expect(mapped[0]!.rect.x).toBeCloseTo((345 + 0.15 * 1230) / 1920, 5);
+    expect(mapped[0]!.rect.y).toBeCloseTo((48 + 0.25 * 984) / 1080, 5);
+    expect(mapped[0]!.rect.w).toBeCloseTo((0.4 * 1230) / 1920, 5);
+    expect(mapped[0]!.rect.h).toBeCloseTo((0.2 * 984) / 1080, 5);
+
+    const graph = buildFfmpegFilterGraph({
+      width: 1920,
+      height: 1080,
+      sourceSize: { width: 1280, height: 1024 },
+      frame: {
+        background: "/tmp/bg.jpg",
+        geometry: {
+          content: { x: 345, y: 48, width: 1230, height: 984 },
+          radius: 16,
+        },
+      },
+      screenFocus: [spotlightZoom],
+      assPath: "/tmp/captions.ass",
+    });
+
+    const hlIdx = graph.filterComplex.indexOf("[vhl0]");
+    const stageIdx = graph.filterComplex.indexOf("[vstageout]");
+    const zoomIdx = graph.filterComplex.indexOf("[vsfocus]");
+    const assIdx = graph.filterComplex.indexOf("ass=");
+    expect(hlIdx).toBeGreaterThan(-1);
+    expect(stageIdx).toBeGreaterThan(hlIdx);
+    expect(zoomIdx).toBeGreaterThan(stageIdx);
+    expect(assIdx).toBeGreaterThan(zoomIdx);
+    expect(graph.filterComplex).toContain("crop=w=1920:h=1080");
+  });
+
+  it("zooms the full output canvas post-stage when --source-fit contain has a blurred backdrop", () => {
+    const graph = buildFfmpegFilterGraph({
+      width: 1080,
+      height: 1920,
+      sourceSize: { width: 1280, height: 1024 },
+      stageLayout: {
+        cues: [],
+        themeBg: "#0B0E17",
+        pipMaskPaths: new Map(),
+        sourceFit: "contain",
+        sourceSize: { width: 1280, height: 1024 },
+      },
+      screenFocus: [spotlightZoom],
+    });
+    const bgIdx = graph.filterComplex.indexOf("[vstg_bg]");
+    const zoomIdx = graph.filterComplex.indexOf("[vsfocus]");
+    expect(bgIdx).toBeGreaterThan(-1);
+    expect(zoomIdx).toBeGreaterThan(bgIdx);
+    expect(graph.filterComplex).toContain("crop=w=1080:h=1920");
   });
 });
