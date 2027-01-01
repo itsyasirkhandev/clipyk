@@ -1,7 +1,7 @@
 import { basename } from "node:path";
 import React, { useReducer } from "react";
 import { Box, Text, useInput, useStdout, type Key } from "ink";
-import type { ResolutionChoice } from "@clipyk/core";
+import type { GraphicsMode, ResolutionChoice } from "@clipyk/core";
 import type { ProduceAnswers } from "../../interactive/produce-argv";
 import type { ExtraOption } from "../../interactive/produce-wizard-options";
 import { cursorLineAndCol, intentActionFromKey, wrapIntentLines } from "./intent-editor";
@@ -87,7 +87,7 @@ function SummaryStrip(props: {
   aspect: ProduceAnswers["aspect"];
   resolution: ResolutionChoice;
   cleanup: ProduceAnswers["cleanup"];
-  graphics: boolean;
+  graphicsMode: GraphicsMode;
   extrasCount: number;
 }) {
   return (
@@ -113,8 +113,7 @@ function SummaryStrip(props: {
       <Box flexWrap="wrap">
         <Text color={TUI_COLORS.muted}>
           {props.aspect} · {formatResolutionBadge(props.resolution)} · cut:{props.cleanup} ·
-          graphics:
-          {props.graphics ? "on" : "off"} · extras:{props.extrasCount}
+          graphics:{props.graphicsMode} · extras:{props.extrasCount}
         </Text>
       </Box>
     </Box>
@@ -348,11 +347,7 @@ function StepBody({
   }
   if (state.step === "graphics") {
     return (
-      <ChoiceList
-        title="Plan title cards and graphics with an LLM?"
-        options={GRAPHICS_OPTIONS}
-        cursor={state.cursor}
-      />
+      <ChoiceList title="Choose graphics style" options={GRAPHICS_OPTIONS} cursor={state.cursor} />
     );
   }
   if (state.step === "intent") {
@@ -470,7 +465,7 @@ function ProduceWizardView({
         aspect={state.aspect}
         resolution={state.resolution}
         cleanup={state.cleanup}
-        graphics={state.graphics}
+        graphicsMode={state.graphicsMode}
         extrasCount={state.selectedExtras.size}
       />
       <StepBody state={state} extraOptions={extraOptions} maxIntentWidth={maxIntentWidth} />

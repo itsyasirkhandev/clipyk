@@ -14,7 +14,7 @@ export interface OverlayCueProps {
   /** `library/<id>.<ext>` under the render's public dir, or a `/media/…` / http(s) URL. */
   file: string;
   /** A label only (ruling R8) — GIF-vs-still is the file's extension. */
-  kind: "logo" | "image" | "gif";
+  kind: "logo" | "image" | "gif" | "custom-graphic";
   look: "overlay" | "card";
   atSec: number;
   endSec: number;
@@ -29,7 +29,7 @@ const OverlayCuePropsSchema = z
   .object({
     id: z.string().min(1),
     file: z.string().min(1),
-    kind: z.enum(["logo", "image", "gif"]),
+    kind: z.enum(["logo", "image", "gif", "custom-graphic"]),
     look: z.enum(["overlay", "card"]),
     // zod v4 numbers already refuse NaN and ±Infinity.
     atSec: z.number().nonnegative(),
@@ -66,6 +66,10 @@ export function overlayCuesFor(raw: unknown): OverlayCueProps[] {
  */
 export function isGifFile(file: string): boolean {
   return /\.gif$/i.test(file.split(/[?#]/)[0] ?? "");
+}
+
+export function isVideoOverlayFile(file: string): boolean {
+  return /\.(webm|mov|mp4)$/i.test(file.split(/[?#]/)[0] ?? "");
 }
 
 /**

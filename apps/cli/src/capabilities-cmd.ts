@@ -4,6 +4,7 @@ import {
   CAPTION_THEME_IDS,
   CleanupLevelSchema,
   GRADE_PRESETS,
+  GRAPHICS_MODES,
   RESOLUTION_CHOICES,
   SceneComponentIdSchema,
   WALLPAPER_COUNT,
@@ -40,6 +41,7 @@ export function buildCapabilitiesManifest() {
     shrinkPresets: buildShrinkSchemaDoc().presets,
     wallpaperRange: { min: 1, max: WALLPAPER_COUNT },
     frameBackgroundTypes: frameBackgroundTypes(),
+    graphicsModes: [...GRAPHICS_MODES],
     sceneComponentIds: [...SceneComponentIdSchema.options],
     wizardExtras: extrasFor(true).map((extra) => ({
       value: extra.value,
@@ -61,6 +63,7 @@ function formatCapabilitiesText(manifest: ReturnType<typeof buildCapabilitiesMan
     `shrinkPresets: ${manifest.shrinkPresets.map((preset) => preset.id).join(", ")}`,
     `wallpaperRange: ${manifest.wallpaperRange.min}-${manifest.wallpaperRange.max}`,
     `frameBackgroundTypes: ${manifest.frameBackgroundTypes.join(", ")}`,
+    `graphicsModes: ${manifest.graphicsModes.join(", ")}`,
     `sceneComponentIds (${manifest.sceneComponentIds.length}): ${manifest.sceneComponentIds.join(", ")}`,
     `wizardExtras (${manifest.wizardExtras.length}): ${manifest.wizardExtras.map((extra) => extra.value).join(", ")}`,
   ].join("\n");

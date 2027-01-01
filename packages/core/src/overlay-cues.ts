@@ -37,7 +37,7 @@ export interface OverlayCue {
    * A label only (ruling R8): GIF-vs-still is decided by the file's
    * extension, never by `kind`.
    */
-  kind: "logo" | "image" | "gif";
+  kind: "logo" | "image" | "gif" | "custom-graphic";
   look: "overlay" | "card";
   atSec: number;
   endSec: number;

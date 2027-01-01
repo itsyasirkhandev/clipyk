@@ -3,6 +3,7 @@ import type {
   AudioEnhancePreset,
   CaptionThemeId,
   CoverStyleId,
+  GraphicsMode,
   LlmEffort,
   ProviderName,
   RedactionStyle,
@@ -131,6 +132,8 @@ export interface ProduceAnswers {
   resolution?: ResolutionChoice;
   cleanup: "exact" | "light" | "standard" | "aggressive" | "tight";
   graphics: boolean;
+  /** Graphics style (`none` | `prebuilt` | `custom` | `hybrid`). Default `"prebuilt"` when `graphics: true`. */
+  graphicsMode?: GraphicsMode;
   intent?: string;
   out?: string;
   /**
@@ -233,8 +236,10 @@ export function produceArgv(a: ProduceAnswers): string[] {
   pushIf(argv, a.cleanup !== "standard", "--cleanup", a.cleanup);
   pushVal(argv, "--out", a.out);
   pushIf(argv, a.review === true, "--review");
-  if (a.graphics) {
+  const mode = a.graphicsMode ?? (a.graphics ? "prebuilt" : "none");
+  if (mode !== "none") {
     argv.push("--produce");
+    pushNonDefault(argv, "--graphics-mode", mode, "prebuilt");
     pushVal(argv, "--intent", a.intent);
   }
   appendExtraFlags(argv, a.extras);

@@ -2,6 +2,9 @@ import React, { useState } from "react";
 import {
   CAPTION_THEME_IDS,
   CaptionThemeIdSchema,
+  GRAPHICS_MODES,
+  GraphicsModeSchema,
+  type GraphicsMode,
   RELIGHT_PRESET_IDS,
   RELIGHT_PRESETS,
   RelightPresetIdSchema,
@@ -104,6 +107,69 @@ function relightForPreset(
     rimStrength: meta.defaultRimStrength,
   };
 }
+
+const GRAPHICS_MODE_LABELS: Record<GraphicsMode, string> = {
+  none: "None (cuts & captions only)",
+  prebuilt: "Prebuilt graphics (built-in cards)",
+  custom: "Custom animated overlays",
+  hybrid: "Hybrid (prebuilt + custom)",
+};
+
+const GRAPHICS_MODE_HINTS: Record<GraphicsMode, string> = {
+  none: "No graphic cards or custom overlays planned for this project.",
+  prebuilt: "Uses built-in ClipYK scene cards that stay live-editable in the editor.",
+  custom: "Uses bespoke animated alpha overlays rendered via @clipyk/renderer.",
+  hybrid: "Combines built-in lower-thirds with bespoke custom hero/comparison overlays.",
+};
+
+const ProjectGraphicsSection: React.FC<{
+  edits: InspectorProps["edits"];
+  baseGraphicsMode: InspectorProps["baseGraphicsMode"];
+}> = ({ edits, baseGraphicsMode }) => {
+  const baseMode: GraphicsMode = baseGraphicsMode ?? "prebuilt";
+  const activeMode: GraphicsMode = edits.doc.graphicsMode ?? baseMode;
+  return (
+    <div style={section} data-testid="graphics-section">
+      <span style={label}>Graphics</span>
+      <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+        <span style={{ fontSize: 12, color: "#9A9AA3" }}>Graphics style</span>
+        <select
+          aria-label="Graphics style"
+          data-testid="graphics-mode-select"
+          style={numberInput}
+          value={activeMode}
+          onChange={(e) => {
+            const parsed = GraphicsModeSchema.safeParse(e.target.value);
+            if (!parsed.success) return;
+            edits.setGraphicsMode(parsed.data === baseMode ? undefined : parsed.data);
+          }}
+        >
+          {GRAPHICS_MODES.map((mode) => (
+            <option key={mode} value={mode}>
+              {GRAPHICS_MODE_LABELS[mode]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div data-testid="graphics-mode-hint" style={{ fontSize: 11, color: "#9A9AA3" }}>
+        {GRAPHICS_MODE_HINTS[activeMode]}
+      </div>
+      <InspectorToggleRow
+        labelText="Show graphics"
+        switchTestId="graphics-enable-switch"
+        inputTestId="graphics-visible-toggle"
+        checked={edits.doc.graphicsHidden !== true}
+        onChange={(checked) => edits.setGraphicsHidden(!checked)}
+      />
+      {edits.doc.graphicsHidden === true ? (
+        <div data-testid="graphics-hidden-note" style={{ fontSize: 12, color: "#9A9AA3" }}>
+          Hidden in the preview and the render: storyboard shots, cards, and image overlays. Your
+          graphics and their edits are kept; toggle back on to bring them back.
+        </div>
+      ) : null}
+    </div>
+  );
+};
 
 const ProjectRelightSection: React.FC<{
   edits: InspectorProps["edits"];
@@ -567,6 +633,7 @@ export const ProjectInspectorView: React.FC<{ props: InspectorProps }> = ({ prop
     runInfo,
     captionsHiddenByFlag,
     baseCaptionTheme,
+    baseGraphicsMode,
     baseFrameStyle,
     sfxEnabled = false,
     sfxLibrary = [],
@@ -599,22 +666,7 @@ export const ProjectInspectorView: React.FC<{ props: InspectorProps }> = ({ prop
         theme={theme}
         patch={patch}
       />
-      <div style={section} data-testid="graphics-section">
-        <span style={label}>Graphics</span>
-        <InspectorToggleRow
-          labelText="Show graphics"
-          switchTestId="graphics-enable-switch"
-          inputTestId="graphics-visible-toggle"
-          checked={edits.doc.graphicsHidden !== true}
-          onChange={(checked) => edits.setGraphicsHidden(!checked)}
-        />
-        {edits.doc.graphicsHidden === true ? (
-          <div data-testid="graphics-hidden-note" style={{ fontSize: 12, color: "#9A9AA3" }}>
-            Hidden in the preview and the render: storyboard shots, cards, and image overlays. Your
-            graphics and their edits are kept; toggle back on to bring them back.
-          </div>
-        ) : null}
-      </div>
+      <ProjectGraphicsSection edits={edits} baseGraphicsMode={baseGraphicsMode} />
       <ProjectColorGradeSection
         edits={edits}
         lutMenu={lutMenu}

@@ -105,11 +105,15 @@ export function appendSfxFilters(
   return { audioOutLabel: "[amixed]", sfxInputs };
 }
 
+function isAnimatedVideoOverlay(filePath: string): boolean {
+  return /\.(webm|mov|mp4)$/i.test(filePath);
+}
+
 function overlayFilterChain(
   ov: FfmpegOverlaySpec,
   idx: number,
   i: number,
-  isGif: boolean,
+  isAnimated: boolean,
   fps: number,
 ): {
   scaledLabel: string;
@@ -128,7 +132,7 @@ function overlayFilterChain(
   const exitDur = Math.min(0.25, dur * 0.4);
   const fadeOutStart = Math.max(0, dur - exitDur);
   const scaledLabel = `[ovimg${i}]`;
-  const timingExpr = isGif
+  const timingExpr = isAnimated
     ? `trim=duration=${dur.toFixed(3)},setpts=PTS-STARTPTS`
     : staticImageLoopPrefix(fps, dur);
   const scaleFilter =
@@ -162,8 +166,9 @@ export function appendOverlayFilters(
     const ov = valid[i]!;
     const idx = firstInputIndex + i;
     const isGif = ov.filePath.toLowerCase().endsWith(".gif");
+    const isAnimated = isGif || isAnimatedVideoOverlay(ov.filePath);
     overlayInputs.push({ filePath: ov.filePath, isGif });
-    const step = overlayFilterChain(ov, idx, i, isGif, resolvedFps);
+    const step = overlayFilterChain(ov, idx, i, isAnimated, resolvedFps);
     if (ov.look === "card") {
       const cardLabel = `[ovcard${i}]`;
       filterParts.push(

@@ -29,6 +29,7 @@ import {
   type BeatsValidationIssue,
   type CaptionChoreography,
   type CaptionThemeId,
+  type GraphicsMode,
   type ClipWindow,
   type FaceBox,
   type FramingSegment,
@@ -496,6 +497,7 @@ export async function runRedactionReportAndMotionStage(
     overlayPlan: ProductionOverlays | undefined;
     theme: Theme;
     captionTheme: CaptionThemeId;
+    graphicsMode?: GraphicsMode;
     captionChoreography?: CaptionChoreography;
     output: { width: number; height: number };
     framingPlan: NormalizePlan | null;
@@ -531,6 +533,7 @@ export async function runRedactionReportAndMotionStage(
     },
     cleanup: opts.cleanup,
     intent: opts.intent,
+    ...(args.graphicsMode ? { graphicsMode: args.graphicsMode } : {}),
     transcript: args.rawTranscript,
     repairs: args.repairs.length > 0 ? args.repairs : undefined,
     ...(captionWordsDiffer(args.rawTranscript.words, args.transcript.words)

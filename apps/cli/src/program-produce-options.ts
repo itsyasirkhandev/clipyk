@@ -11,6 +11,8 @@ import {
   CaptionThemeIdSchema,
   CoverStyleIdSchema,
   CleanupLevelSchema,
+  GRAPHICS_MODES,
+  GraphicsModeSchema,
   REDACTION_STYLES,
   RESOLUTION_CHOICES,
   ResolutionChoiceSchema,
@@ -18,6 +20,7 @@ import {
   SfxLevelSchema,
   type CaptionThemeId,
   type CoverStyleId,
+  type GraphicsMode,
 } from "@clipyk/core";
 import { expandHome } from "./paths";
 import {
@@ -72,6 +75,16 @@ export function captionThemeFlag(v: string): CaptionThemeId {
   if (!parsed.success) {
     throw new InvalidArgumentError(
       `--caption-theme wants one of ${CAPTION_THEME_IDS.join(", ")}, got "${v}"`,
+    );
+  }
+  return parsed.data;
+}
+
+function graphicsModeFlag(v: string): GraphicsMode {
+  const parsed = GraphicsModeSchema.safeParse(v.trim());
+  if (!parsed.success) {
+    throw new InvalidArgumentError(
+      `--graphics-mode wants one of ${GRAPHICS_MODES.join(", ")}, got "${v}"`,
     );
   }
   return parsed.data;
@@ -247,6 +260,11 @@ export function registerProduceOptions(cmd: Command): Command {
       'who is on camera, e.g. "Ahsan, host of Code with Ahsan" — helps repair recognise mangled names',
     )
     .option("--scenes <path>", "hand-authored scenes JSON (Scene[]) — no LLM in the loop")
+    .option(
+      "--graphics-mode <mode>",
+      "graphics style: none | prebuilt | custom | hybrid (default: prebuilt when graphics enabled)",
+      graphicsModeFlag,
+    )
     .option(
       "--no-llm",
       "disable all internal LLM calls (repair, producer, logo finder, scene-caption reconciliation)",
@@ -709,6 +727,7 @@ export function parseProduceCommandOpts(
     thumbnailBrief: opts.thumbnailBrief,
     captions: opts.captions,
     captionTheme: opts.captionTheme,
+    graphicsMode: opts.graphicsMode,
     accent: opts.accent,
     accent2: opts.accent2,
     choreographCaptions: opts.choreographCaptions,

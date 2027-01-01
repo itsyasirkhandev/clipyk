@@ -443,6 +443,10 @@ function resolveBaseCaptionTheme(renderProps: AppState["renderProps"]) {
   return renderProps?.baseCaptionTheme ?? renderProps?.captionTheme;
 }
 
+function resolveBaseGraphicsMode(renderProps: AppState["renderProps"]) {
+  return renderProps?.baseGraphicsMode ?? renderProps?.graphicsMode;
+}
+
 const AppSidebarColumn: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, live }) => {
   const {
     edits,
@@ -539,6 +543,7 @@ const AppSidebarColumn: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
           runInfo={runInfo}
           captionsHiddenByFlag={Boolean(renderProps && renderProps.captionsHiddenByFlag)}
           baseCaptionTheme={resolveBaseCaptionTheme(renderProps)}
+          baseGraphicsMode={resolveBaseGraphicsMode(renderProps)}
           baseFrameStyle={renderProps?.frameStyle}
           fromLive={clock.fromLive}
           hasOldClockPreimage={clock.hasOldClockPreimage}

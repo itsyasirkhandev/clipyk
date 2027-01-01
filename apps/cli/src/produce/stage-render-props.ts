@@ -7,6 +7,7 @@ import {
   type AudioEnhancePreset,
   type CaptionChoreography,
   type CaptionThemeId,
+  type GraphicsMode,
   type ClipWindow,
   type FaceBox,
   type FramingSegment,
@@ -68,11 +69,15 @@ function buildOptionalCaptionProps(args: {
   captionTheme: CaptionThemeId;
   baseCaptionTheme: CaptionThemeId;
   captionChoreography?: CaptionChoreography;
+  graphicsMode?: GraphicsMode;
+  baseGraphicsMode?: GraphicsMode;
 }): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   if (args.captionTheme !== "default") out.captionTheme = args.captionTheme;
   if (args.baseCaptionTheme !== "default") out.baseCaptionTheme = args.baseCaptionTheme;
   if (args.captionChoreography) out.captionChoreography = args.captionChoreography;
+  if (args.graphicsMode) out.graphicsMode = args.graphicsMode;
+  if (args.baseGraphicsMode) out.baseGraphicsMode = args.baseGraphicsMode;
   return out;
 }
 
@@ -114,6 +119,8 @@ export function buildOptionalFeatureProps(args: {
   captionTheme: CaptionThemeId;
   baseCaptionTheme: CaptionThemeId;
   captionChoreography?: CaptionChoreography;
+  graphicsMode?: GraphicsMode;
+  baseGraphicsMode?: GraphicsMode;
 }): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   if (args.watermark) out.watermark = true;

@@ -4,7 +4,12 @@ import { ColorGradeSchema } from "./color-grade";
 import { RelightConfigSchema } from "./relight";
 import { FrameStyleSchema } from "./frame-style";
 import { ThemeSchema, type Theme } from "./scene-schema";
-import { OverlayEntrySnapshotSchema, OverlayPlacementSchema, RemovalReasonSchema } from "./schema";
+import {
+  GraphicsModeSchema,
+  OverlayEntrySnapshotSchema,
+  OverlayPlacementSchema,
+  RemovalReasonSchema,
+} from "./schema";
 import { RedactionSchema } from "./redactions";
 import { ZoomRegionSchema } from "./zoom-regions";
 import { ScreenFocusCueSchema } from "./screen-focus";
@@ -90,6 +95,8 @@ export const OverrideDocSchema = z.object({
    * overlay in the preview and the render. Absent means visible.
    */
   graphicsHidden: z.boolean().optional(),
+  /** Preferred graphics style for this project (`none` | `prebuilt` | `custom` | `hybrid`). Absent inherits CLI/production default. */
+  graphicsMode: GraphicsModeSchema.optional(),
   zoomRegions: z.array(ZoomRegionSchema).optional(),
   /**
    * Doc-global frame styling — background plus the padding/radius/shadow/

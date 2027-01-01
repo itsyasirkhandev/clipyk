@@ -3,6 +3,7 @@ import {
   isLookPieceKey,
   stampSceneAnchors,
   type CaptionThemeId,
+  type GraphicsMode,
   type ElementTransform,
   type EntrancePreset,
   type SceneTransition,
@@ -193,6 +194,8 @@ export function useEdits() {
     setCaptionTheme: (value: CaptionThemeId | undefined) =>
       dispatch({ type: "setCaptionTheme", value }),
     setGraphicsHidden: (hidden: boolean) => dispatch({ type: "setGraphicsHidden", hidden }),
+    setGraphicsMode: (value: GraphicsMode | undefined) =>
+      dispatch({ type: "setGraphicsMode", value }),
     setColorGrade: (value: OverrideDoc["colorGrade"], coalesce?: string) =>
       dispatch({ type: "setColorGrade", value, coalesce }),
     setRelight: (value: OverrideDoc["relight"], coalesce?: string) =>

@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
-import type { AgentCliName, LlmEffort } from "@clipyk/core";
+import type { AgentCliName, GraphicsMode, LlmEffort } from "@clipyk/core";
 import { binOnPath } from "./llm-detect";
 import { defaultOutPath } from "./produce/fs-helpers";
 import type { ProduceOptions } from "./produce/types";
@@ -34,6 +34,7 @@ interface AgentWorkflowBrief {
   readonly resolution: string;
   readonly cleanup: string;
   readonly graphics: boolean;
+  readonly graphicsMode: GraphicsMode;
   readonly intent?: string;
   readonly groq: boolean;
   readonly whisperModel?: string;
@@ -156,6 +157,7 @@ function buildDeterministicProduceTemplate(brief: {
   whisperLanguage?: string;
   whisperTranslate: boolean;
   captionTheme?: string;
+  graphicsMode?: GraphicsMode;
   colorGrade?: string;
   audioEnhance?: string;
   redact: boolean;
@@ -192,6 +194,10 @@ function buildDeterministicProduceTemplate(brief: {
       ["--whisper-model", brief.whisperModel],
       ["--whisper-language", brief.whisperLanguage],
       ["--caption-theme", brief.captionTheme !== "default" ? brief.captionTheme : undefined],
+      [
+        "--graphics-mode",
+        brief.graphicsMode && brief.graphicsMode !== "prebuilt" ? brief.graphicsMode : undefined,
+      ],
       ["--color-grade", brief.colorGrade],
       ["--audio-enhance", brief.audioEnhance !== "off" ? brief.audioEnhance : undefined],
     ],
@@ -214,8 +220,16 @@ function buildOptionalAgentTasks(brief: AgentWorkflowBrief): string[] {
       "- Choreograph captions (`ve schema caption-choreography --json`) → write `caption-choreography.json` and pass `--caption-choreography`.",
     ],
     [
-      brief.graphics,
-      "- Plan editorial scenes & bespoke AI graphics: inspect `ve schema scenes --json`, load the `custom-video-graphics` and `video-graphics-and-editing-taste` skills for custom `@clipyk/renderer` / `ve diagram` / `ve motion` renders and `ve iconify` official brand logos, and author `scenes.json`.",
+      brief.graphicsMode === "prebuilt",
+      "- Plan prebuilt editorial scenes (`--graphics-mode prebuilt`): inspect `ve schema scenes --json`, fetch official brand logos with `ve iconify`, and author `scenes.json` using built-in `@clipyk/scenes` components so every card stays live-editable in the web editor.",
+    ],
+    [
+      brief.graphicsMode === "custom",
+      "- Build custom animated graphic overlays (`--graphics-mode custom`): load the `custom-video-graphics` and `video-graphics-and-editing-taste` skills, render transparent alpha overlays via `@clipyk/renderer` / `ve motion --alpha` / `ve diagram`, and stage them as `custom-graphic` overlays so the web editor preview and final FFmpeg render match 1:1.",
+    ],
+    [
+      brief.graphicsMode === "hybrid",
+      "- Plan hybrid graphics (`--graphics-mode hybrid`): author built-in `scenes.json` lower-thirds/callouts (`ve schema scenes --json`) and pair them with bespoke `@clipyk/renderer` transparent alpha overlays (`custom-video-graphics` + `video-graphics-and-editing-taste` skills) for hero and comparison cards.",
     ],
     [
       Boolean(brief.sfx),
@@ -260,7 +274,7 @@ function buildAgentWorkflowPrompt(brief: AgentWorkflowBrief, briefPath: string):
     `- Input video: \`${brief.inputPath}\``,
     `- Output video: \`${brief.outPath}\``,
     `- Workdir: \`${brief.workdir}\``,
-    `- Format: \`${brief.aspect}\` @ \`${brief.resolution}\`, cleanup \`${brief.cleanup}\``,
+    `- Format: \`${brief.aspect}\` @ \`${brief.resolution}\`, cleanup \`${brief.cleanup}\`, graphics \`${brief.graphicsMode}\``,
     ...metadataLines,
     "",
     "## Workflow Steps",
@@ -318,6 +332,7 @@ function buildBriefBase(input: string, opts: ProduceOptions) {
   const outPath = resolve(opts.out ?? defaultOutPath(inputPath));
   const stem = basename(inputPath).replace(/\.[^.]+$/, "");
   const workdir = resolve(opts.workdir ?? join(dirname(outPath), `.clipyk-${stem}`));
+  const graphicsMode: GraphicsMode = opts.graphicsMode ?? (opts.produce ? "prebuilt" : "none");
   return {
     inputPath,
     outPath,
@@ -330,6 +345,7 @@ function buildBriefBase(input: string, opts: ProduceOptions) {
     whisperLanguage: opts.whisperLanguage,
     whisperTranslate: Boolean(opts.whisperTranslate),
     captionTheme: opts.captionTheme,
+    graphicsMode,
     colorGrade: typeof opts.colorGrade === "string" ? opts.colorGrade : undefined,
     audioEnhance: opts.audioEnhance,
     redact: Boolean(opts.redact),
@@ -350,7 +366,7 @@ function stageAgentWorkflowBrief(
   const brief: AgentWorkflowBrief = {
     version: 1,
     agent: cli.id,
-    graphics: Boolean(opts.produce),
+    graphics: base.graphicsMode !== "none",
     intent: opts.intent,
     speaker: opts.speaker,
     dictionary: opts.dictionary,

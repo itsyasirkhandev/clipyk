@@ -1,6 +1,7 @@
 import {
   emptyOverrideDoc,
   type CaptionThemeId,
+  type GraphicsMode,
   type ElementTransform,
   type EntrancePreset,
   type SceneTransition,
@@ -120,6 +121,7 @@ export type EditAction =
   | { type: "setCaptionsHidden"; hidden: boolean }
   | { type: "setCaptionTheme"; value: CaptionThemeId | undefined }
   | { type: "setGraphicsHidden"; hidden: boolean }
+  | { type: "setGraphicsMode"; value: GraphicsMode | undefined }
   | { type: "setColorGrade"; value: OverrideDoc["colorGrade"]; coalesce?: string }
   | { type: "setRelight"; value: OverrideDoc["relight"]; coalesce?: string }
   | { type: "setFrameStyle"; value: OverrideDoc["frameStyle"]; coalesce?: string }

@@ -1,4 +1,4 @@
-import type { ResolutionChoice } from "@clipyk/core";
+import type { GraphicsMode, ResolutionChoice } from "@clipyk/core";
 import type { ProduceAnswers } from "../../interactive/produce-argv";
 import { extrasFor, type ExtraOption } from "../../interactive/produce-wizard-options";
 import {
@@ -12,6 +12,7 @@ export interface ProduceWizardSelection {
   resolution: ResolutionChoice;
   cleanup: ProduceAnswers["cleanup"];
   graphics: boolean;
+  graphicsMode: GraphicsMode;
   intent: string | undefined;
   chosenExtras: string[];
   review: boolean;
@@ -54,9 +55,23 @@ export const CLEANUP_OPTIONS: readonly OptionItem<ProduceAnswers["cleanup"]>[] =
   { value: "tight", label: "tight", hint: "For reels: closes short hesitations too" },
 ];
 
-export const GRAPHICS_OPTIONS: readonly OptionItem<"no" | "yes">[] = [
-  { value: "no", label: "No, keep it fast", hint: "Captions and cuts only" },
-  { value: "yes", label: "Yes, plan graphics with LLM", hint: "Title cards and motion overlays" },
+export const GRAPHICS_OPTIONS: readonly OptionItem<GraphicsMode>[] = [
+  { value: "none", label: "No graphics", hint: "Captions and cuts only (fastest)" },
+  {
+    value: "prebuilt",
+    label: "Prebuilt graphics",
+    hint: "Built-in ClipYK scene cards (live-editable in web editor)",
+  },
+  {
+    value: "custom",
+    label: "Custom animated graphics",
+    hint: "Bespoke Canvas/alpha overlays via @clipyk/renderer",
+  },
+  {
+    value: "hybrid",
+    label: "Hybrid (prebuilt + custom)",
+    hint: "Prebuilt lower-thirds + custom hero & comparison cards",
+  },
 ];
 
 export const REVIEW_OPTIONS: readonly OptionItem<"review" | "render">[] = [
@@ -84,6 +99,7 @@ export interface WizardState {
   resolution: ResolutionChoice;
   cleanup: ProduceAnswers["cleanup"];
   graphics: boolean;
+  graphicsMode: GraphicsMode;
   intent: string;
   intentCursor: number;
   intentFromCache: boolean;
@@ -111,6 +127,7 @@ export function createInitialWizardState(opts: {
     resolution: opts.initialResolution,
     cleanup: "standard",
     graphics: false,
+    graphicsMode: "none",
     intent,
     intentCursor: intent.length,
     intentFromCache: intent.length > 0,
@@ -167,8 +184,16 @@ function stepBack(state: WizardState): WizardState {
       step: "cleanup",
       cursor: indexOrZero(CLEANUP_OPTIONS, state.cleanup),
     }),
-    intent: () => ({ ...state, step: "graphics", cursor: state.graphics ? 1 : 0 }),
-    extras: () => ({ ...state, step: state.graphics ? "intent" : "graphics", cursor: 0 }),
+    intent: () => ({
+      ...state,
+      step: "graphics",
+      cursor: indexOrZero(GRAPHICS_OPTIONS, state.graphicsMode),
+    }),
+    extras: () => ({
+      ...state,
+      step: state.graphics ? "intent" : "graphics",
+      cursor: state.graphics ? 0 : indexOrZero(GRAPHICS_OPTIONS, state.graphicsMode),
+    }),
     review: () => ({ ...state, step: "extras", cursor: 0 }),
   };
   return transitions[state.step]();
@@ -203,13 +228,14 @@ function confirmStep(state: WizardState): WizardState {
         ...state,
         cleanup: picked.value,
         step: "graphics",
-        cursor: state.graphics ? 1 : 0,
+        cursor: indexOrZero(GRAPHICS_OPTIONS, state.graphicsMode),
       };
     },
     graphics: () => {
       const picked = GRAPHICS_OPTIONS[state.cursor];
       if (!picked) return state;
-      const graphics = picked.value === "yes";
+      const graphicsMode = picked.value;
+      const graphics = graphicsMode !== "none";
       const nextExtras = new Set(state.selectedExtras);
       if (!graphics) {
         nextExtras.delete("graphicsClip");
@@ -219,6 +245,7 @@ function confirmStep(state: WizardState): WizardState {
       return {
         ...state,
         graphics,
+        graphicsMode,
         selectedExtras: nextExtras,
         step: graphics ? "intent" : "extras",
         cursor: 0,
@@ -279,6 +306,7 @@ export function buildWizardSelection(state: WizardState): ProduceWizardSelection
     resolution: state.resolution,
     cleanup: state.cleanup,
     graphics: state.graphics,
+    graphicsMode: state.graphicsMode,
     intent: state.graphics && trimmedIntent ? trimmedIntent : undefined,
     chosenExtras: [...state.selectedExtras],
     review: picked.value === "review",

@@ -403,6 +403,9 @@ export async function produce(inputArg: string, opts: ProduceOptions): Promise<P
   });
   logCaptionThemeResolution(captionThemeRes);
   const watermark = resolveWatermark(opts.watermark, ingest.cfg.watermark);
+  const baseGraphicsMode =
+    opts.graphicsMode ?? (opts.produce || opts.scenes ? "prebuilt" : undefined);
+  const resolvedGraphicsMode = overrideDoc.graphicsMode ?? baseGraphicsMode;
 
   const overlays = await runOverlaysAndSfxStage({
     opts,
@@ -459,6 +462,7 @@ export async function produce(inputArg: string, opts: ProduceOptions): Promise<P
     producerStamp: produced.producerStamp,
     theme,
     captionTheme: captionThemeRes.theme,
+    graphicsMode: resolvedGraphicsMode,
     captionChoreography: produced.captionChoreography,
     output: ingest.output,
     aiVisualRedactions: produced.aiVisualRedactions,
@@ -529,6 +533,8 @@ export async function produce(inputArg: string, opts: ProduceOptions): Promise<P
     captionTheme: captionThemeRes.theme,
     baseCaptionTheme: captionThemeRes.baseTheme,
     captionChoreography: produced.captionChoreography,
+    graphicsMode: resolvedGraphicsMode,
+    baseGraphicsMode,
     beatSheet: produced.beatSheet,
     sourceTextRegions: routedState.sourceText.regions,
     watermark,

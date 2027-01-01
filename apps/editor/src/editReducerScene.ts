@@ -122,7 +122,7 @@ function commitScenePatch(
   );
 }
 
-function updateOptionalDocField<K extends "colorGrade" | "frameStyle" | "relight">(
+function updateOptionalDocField<K extends "colorGrade" | "frameStyle" | "relight" | "graphicsMode">(
   state: EditState,
   field: K,
   value: EditState["doc"][K],
@@ -205,6 +205,7 @@ export const sceneEditHandlers: EditHandlerMap<
   | "addSplit"
   | "setCaptionsHidden"
   | "setGraphicsHidden"
+  | "setGraphicsMode"
   | "setColorGrade"
   | "setRelight"
   | "setFrameStyle"
@@ -395,6 +396,9 @@ export const sceneEditHandlers: EditHandlerMap<
 
   setGraphicsHidden: (state, action, commit) =>
     toggleHiddenFlag(state, "graphicsHidden", action.hidden, commit),
+
+  setGraphicsMode: (state, action, commit) =>
+    updateOptionalDocField(state, "graphicsMode", action.value, undefined, commit),
 
   setColorGrade: (state, action, commit) =>
     updateOptionalDocField(state, "colorGrade", action.value, action.coalesce, commit),

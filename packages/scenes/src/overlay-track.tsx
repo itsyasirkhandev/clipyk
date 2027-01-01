@@ -1,5 +1,12 @@
 import React from "react";
-import { AbsoluteFill, Img, Sequence, useCurrentFrame, useVideoConfig } from "remotion";
+import {
+  AbsoluteFill,
+  Img,
+  OffthreadVideo,
+  Sequence,
+  useCurrentFrame,
+  useVideoConfig,
+} from "remotion";
 import { Gif } from "@remotion/gif";
 import { enterProgress, pop } from "./anim";
 import { frameWindow } from "./frames";
@@ -7,6 +14,7 @@ import { cardRect, containedRect, overlayBoxForCue } from "./overlay-rect";
 import {
   cardBackdropOpacity,
   isGifFile,
+  isVideoOverlayFile,
   overlayEntranceScale,
   overlayFadeOut,
   overlayImageStyle,
@@ -71,6 +79,26 @@ const OverlayImage: React.FC<{
           loopBehavior="loop"
           style={{ width: "100%", height: "100%" }}
           onLoad={(info) => setAspect(info.width / info.height)}
+          onError={onError}
+        />
+      </div>
+    );
+  }
+  if (isVideoOverlayFile(cue.file)) {
+    return (
+      <div
+        data-edit-overlay={tag["data-edit-overlay"]}
+        style={{ ...overlayImageStyle(rect, scale, origin), ...tag.style }}
+      >
+        <OffthreadVideo
+          src={src}
+          muted
+          style={{
+            width: "100%",
+            height: "100%",
+            objectFit: "contain",
+            objectPosition: align === "bottom" ? "center bottom" : "center",
+          }}
           onError={onError}
         />
       </div>

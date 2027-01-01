@@ -62,7 +62,7 @@ Never pass `--produce`, `--choreograph-captions` (alone), or `--screen-taste` wi
 | **Cover Image & Headline**          | Pass `--cover <path>` (`--cover-style banner \| pill`), then refine headline/frame in seconds with `ve cover <workdir> --text "..." --at <sec>`                                                                 | `ve cover --help`                                              |
 | **YouTube Metadata Pack**           | Write `<out>.youtube.md` (titles, description, timestamps, hashtags, tags) directly from the repaired transcript & chapters                                                                                     | Markdown file                                                  |
 | **Size-Capped Shrink / GIF**        | Run `ve shrink <input> --target <preset\|size> [--gif] [--dry-run] [--json]` (or pass `--shrink <preset\|size>` to `ve produce`) to fit Discord, WhatsApp, email, or custom byte caps                           | `ve schema shrink --json`                                      |
-| **Live Capabilities Manifest**      | Query `ve capabilities --json` at Step 0 for the authoritative list of presets, caption themes, wallpaper range, frame background types, scene components, and wizard extras                                    | `ve capabilities --json`                                       |
+| **Live Capabilities Manifest**      | Query `ve capabilities --json` at Step 0 for the authoritative list of presets, caption themes, wallpaper range, frame background types, graphics modes, scene components, and wizard extras                    | `ve capabilities --json`                                       |
 | **Targeted Schema Lookup**          | Query one component or search fields compactly (`ve schema MetricChart`, `ve schema --find spring`, `ve schema custom-graphics`) instead of dumping full JSON schemas                                           | `ve schema <name> --find <term>`                               |
 | **Atomic Workdir Patches**          | Batch `addScene`/`updateScene`/`removeScene`/`setTheme`/`setColorGrade`/`addSfx`/`addScreenFocus` atomically via `ve patch <workdir> --actions patch.json --json` with semantic warnings                        | `ve schema patch --json`                                       |
 | **3D `.cube` LUT Packs & Stacking** | Import `.zip`/folder/`.cube` packs via `ve luts import <source> --pack <name>`, query auto-tagged `Rec.709`/`LOG`/`Utility` LUTs via `ve luts list --json`, and stack up to 3 LUT `layers` with `setColorGrade` | `ve luts --help`                                               |
@@ -114,9 +114,12 @@ Use what you observed in Step 0 to summarize the media and highlight recommended
    - `light` — Trim long pauses only (`>= 1.2s`), keep fillers
    - `aggressive` — Tighter pacing (`>= 0.5s` pauses)
    - `tight` — Reel pacing (`>= 0.3s` pauses, tight hesitations)
-4. **Graphics & Creative Intent** (replaces `--produce` + `--intent` via agent-authored `--scenes`):
-   - **Captions & cuts only** **[default]**
-   - **Yes, add title cards & motion graphics** → If chosen, ask: _"What's the video about / what style or key points should the graphics highlight?"_
+4. **Graphics & Creative Intent** (`--graphics-mode none|prebuilt|custom|hybrid` + `--scenes` / custom alpha overlays):
+   - **No graphics** (`none`) — captions and cuts only **[default]**
+   - **Prebuilt graphics** (`prebuilt`) — built-in `@clipyk/scenes` cards (fast, live-editable in the web editor)
+   - **Custom animated graphics** (`custom`) — bespoke `@clipyk/renderer` Canvas/alpha overlays (`custom-graphic` overlay track for 1:1 editor ↔ FFmpeg parity)
+   - **Hybrid** (`hybrid`) — prebuilt lower-thirds paired with custom animated hero/comparison overlays
+   - If any graphics mode other than `none` is chosen, ask: _"What's the video about / what style or key points should the graphics highlight?"_
 5. **Transcription Engine & Caption Language** _(ask via interactive choice)_:
    - **Remote with Groq Whisper** (`--groq`) — fast cloud transcription (auto-chunked for >24 MB recordings)
    - **Local transcription** (omit `--groq`, uses `whisper-cli`) — offline, stays on machine
