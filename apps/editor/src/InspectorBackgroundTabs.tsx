@@ -484,12 +484,45 @@ const MEDIA_TAB_META = {
   },
 } as const;
 
+const BackgroundMediaPreview: React.FC<{ bg: Background; kind: "image" | "video" }> = ({
+  bg,
+  kind,
+}) => {
+  if (bg.type !== kind || !bg.file) return null;
+  if (kind === "image") return <BackgroundImagePreview file={bg.file} />;
+  return (
+    <div
+      data-testid="frame-video-preview"
+      style={{
+        position: "relative",
+        borderRadius: 10,
+        overflow: "hidden",
+        border: "1px solid var(--border-default)",
+        aspectRatio: "16 / 9",
+        background: "#0B0B0E",
+      }}
+    >
+      <video
+        src={resolveEditorAssetUrl(`/media/${bg.file}`)}
+        autoPlay
+        loop
+        muted
+        playsInline
+        style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+      />
+    </div>
+  );
+};
+
 const BackgroundMediaTab: React.FC<
   Pick<BackgroundTabProps, "bg" | "dragging" | "setDragging" | "uploadBackground"> & {
     kind: "image" | "video";
   }
 > = ({ bg, dragging, setDragging, uploadBackground, kind }) => {
   const meta = MEDIA_TAB_META[kind];
+  const handleFile = (file: File | undefined): void => {
+    if (file) uploadBackground(file);
+  };
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
       <input
@@ -501,34 +534,10 @@ const BackgroundMediaTab: React.FC<
         onChange={(e) => {
           const file = e.target.files?.[0];
           e.target.value = "";
-          if (file) uploadBackground(file);
+          handleFile(file);
         }}
       />
-      {kind === "image" && bg.type === "image" && bg.file ? (
-        <BackgroundImagePreview file={bg.file} />
-      ) : null}
-      {kind === "video" && bg.type === "video" && bg.file ? (
-        <div
-          data-testid="frame-video-preview"
-          style={{
-            position: "relative",
-            borderRadius: 10,
-            overflow: "hidden",
-            border: "1px solid var(--border-default)",
-            aspectRatio: "16 / 9",
-            background: "#0B0B0E",
-          }}
-        >
-          <video
-            src={resolveEditorAssetUrl(`/media/${bg.file}`)}
-            autoPlay
-            loop
-            muted
-            playsInline
-            style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
-          />
-        </div>
-      ) : null}
+      <BackgroundMediaPreview bg={bg} kind={kind} />
       <button
         type="button"
         aria-label={meta.ariaLabel}
@@ -541,8 +550,7 @@ const BackgroundMediaTab: React.FC<
         onDrop={(e) => {
           e.preventDefault();
           setDragging(false);
-          const file = e.dataTransfer.files?.[0];
-          if (file) uploadBackground(file);
+          handleFile(e.dataTransfer.files?.[0]);
         }}
         onClick={() => document.getElementById(meta.inputId)?.click()}
         style={imageDropzoneStyle(dragging)}
