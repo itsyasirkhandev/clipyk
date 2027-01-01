@@ -539,6 +539,7 @@ const AppSidebarColumn: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
           runInfo={runInfo}
           captionsHiddenByFlag={Boolean(renderProps && renderProps.captionsHiddenByFlag)}
           baseCaptionTheme={resolveBaseCaptionTheme(renderProps)}
+          baseFrameStyle={renderProps?.frameStyle}
           fromLive={clock.fromLive}
           hasOldClockPreimage={clock.hasOldClockPreimage}
           toSourceSec={clock.toSourceSec}

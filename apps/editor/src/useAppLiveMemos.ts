@@ -300,7 +300,8 @@ function attachResolvedRedactions(
           const { redactions: _dropped, ...rest } = target;
           return rest;
         })();
-  if (zoomRegions && zoomRegions.length > 0) return { ...next, zoomRegions };
+  const effectiveZoom = zoomRegions !== undefined ? zoomRegions : target.zoomRegions;
+  if (effectiveZoom && effectiveZoom.length > 0) return { ...next, zoomRegions: effectiveZoom };
   const { zoomRegions: _zr, ...clean } = next as PlayerProductionProps & {
     zoomRegions?: OverrideDoc["zoomRegions"];
   };
@@ -435,6 +436,7 @@ function finishLiveProductionOnClock(args: {
         captionLines: transcript ? transcript.lines : props.captionLines,
       },
       resolvedRedactions,
+      doc.zoomRegions,
     ),
     reports: [...priorReports, ...carved.reports, ...resolved.reports, ...pinned.reports],
     transcript,
