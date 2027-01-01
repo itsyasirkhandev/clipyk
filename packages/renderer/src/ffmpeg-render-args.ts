@@ -26,12 +26,11 @@ function collectPrimaryInputArgs(params: RenderInputArgParams, fpsStr: string): 
   const inputArgs = params.concatScriptPath
     ? ["-f", "concat", "-safe", "0", "-i", resolve(params.concatScriptPath)]
     : ["-i", resolve(params.inputVideo)];
-  const frameArgs = (params.frameInputs ?? []).flatMap((file) => [
-    "-framerate",
-    fpsStr,
-    "-i",
-    resolve(file),
-  ]);
+  const frameArgs = (params.frameInputs ?? []).flatMap((file) =>
+    /\.(?:mp4|mov|webm|mkv|m4v)$/i.test(file)
+      ? ["-stream_loop", "-1", "-i", resolve(file)]
+      : ["-framerate", fpsStr, "-i", resolve(file)],
+  );
   const stageArgs = (params.stageExtraInputs ?? []).flatMap((file) => [
     "-framerate",
     fpsStr,

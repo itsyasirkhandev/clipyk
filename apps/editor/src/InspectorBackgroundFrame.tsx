@@ -234,6 +234,8 @@ function readFileAsDataUrl(file: File): Promise<string | null> {
   });
 }
 
+const MEDIA_BG_KINDS: ReadonlySet<BackgroundKind> = new Set(["image", "video"]);
+
 export const BackgroundFrameSection: React.FC<{ edits: ReturnType<typeof useEdits> }> = ({
   edits,
 }) => {
@@ -278,16 +280,11 @@ export const BackgroundFrameSection: React.FC<{ edits: ReturnType<typeof useEdit
   // Remove is the way back to a plain full-bleed video.
   const selectBackground = (kind: BackgroundKind): void => {
     setSelectedTab(kind);
-    if (kind === "image") {
-      if (!active) {
-        edits.setFrameStyle(defaultFrameStyle());
-      }
-      return;
-    }
-    edits.setFrameStyle({
-      ...(active ? base : defaultFrameStyle()),
-      background: seedBackground(kind),
-    });
+    const next = active ? base : defaultFrameStyle();
+    const nextBg = MEDIA_BG_KINDS.has(kind)
+      ? next.background
+      : seedBackground(kind as "color" | "gradient" | "wallpaper");
+    edits.setFrameStyle({ ...next, background: nextBg });
   };
   const uploadBackground = (file: File): void => {
     void (async () => {
@@ -302,8 +299,11 @@ export const BackgroundFrameSection: React.FC<{ edits: ReturnType<typeof useEdit
         console.warn(`clipyk: background upload failed (${res.status})`);
         return;
       }
-      const { file: stored } = (await res.json()) as { file: string };
-      write({ background: { type: "image", file: stored } });
+      const { file: stored, kind } = (await res.json()) as {
+        file: string;
+        kind?: "image" | "video";
+      };
+      write({ background: { type: kind ?? "image", file: stored } });
     })();
   };
   const TABS: ReadonlyArray<readonly [BackgroundKind, string]> = [
@@ -311,6 +311,7 @@ export const BackgroundFrameSection: React.FC<{ edits: ReturnType<typeof useEdit
     ["color", "Color"],
     ["gradient", "Gradient"],
     ["image", "Image"],
+    ["video", "Video"],
   ];
   const colorRow = (
     title: string,
@@ -476,19 +477,6 @@ export const BackgroundFrameSection: React.FC<{ edits: ReturnType<typeof useEdit
                 );
               })}
             </div>
-
-            <input
-              id="frame-image-input"
-              data-testid="frame-image-input"
-              type="file"
-              accept="image/jpeg,image/png,image/webp,image/gif"
-              style={{ display: "none" }}
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                e.target.value = "";
-                if (file) uploadBackground(file);
-              }}
-            />
 
             {/* COLOR TAB */}
             <BackgroundTabPanels

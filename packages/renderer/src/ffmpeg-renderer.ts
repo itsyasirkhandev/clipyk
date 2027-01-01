@@ -235,7 +235,10 @@ async function prepareFrameSpec(
   );
   return {
     geometry,
-    background: join(publicDir, assets.background),
+    background: isAbsolute(assets.background)
+      ? assets.background
+      : join(publicDir, assets.background),
+    backgroundIsVideo: assets.backgroundIsVideo,
     mask: assets.mask ? join(publicDir, assets.mask) : undefined,
     shadow: assets.shadow ? join(publicDir, assets.shadow) : undefined,
     border: assets.border ? join(publicDir, assets.border) : undefined,

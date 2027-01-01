@@ -185,6 +185,12 @@ export interface ProduceOptions {
    * face.
    */
   sourceFit?: "cover" | "contain";
+  /** `--wallpaper <1-17>`: apply one of the 17 bundled studio wallpapers as a framed background. */
+  wallpaper?: number;
+  /** `--frame-bg <path|color>`: custom framed background image, looped video, or CSS color. */
+  frameBg?: string;
+  /** `--frame-padding <px>`: optional padding in pixels around the framed video (0..300). */
+  framePadding?: number;
   /**
    * Output shape (R15). `9:16` is the vertical default every layout was tuned
    * for; `16:9` exports 1920×1080 for YouTube/desktop, where there is no

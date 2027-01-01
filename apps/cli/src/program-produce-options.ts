@@ -305,6 +305,32 @@ export function registerProduceOptions(cmd: Command): Command {
       "cover",
     )
     .option(
+      "--wallpaper <n>",
+      "frame the video over one of the 17 bundled studio wallpapers (1-17)",
+      (raw: string) => {
+        const n = Number(raw);
+        if (!Number.isInteger(n) || n < 1 || n > 17) {
+          throw new Error(`--wallpaper must be an integer from 1 to 17 (got "${raw}")`);
+        }
+        return n;
+      },
+    )
+    .option(
+      "--frame-bg <source>",
+      "frame the video over a custom background image (.png/.jpg/.webp/.svg), looped background video (.mp4/.mov/.webm/.mkv), or CSS color (#RRGGBB)",
+    )
+    .option(
+      "--frame-padding <px>",
+      "padding in pixels around the framed video when using --wallpaper or --frame-bg (0-300)",
+      (raw: string) => {
+        const n = Number(raw);
+        if (!Number.isInteger(n) || n < 0 || n > 300) {
+          throw new Error(`--frame-padding must be an integer from 0 to 300 (got "${raw}")`);
+        }
+        return n;
+      },
+    )
+    .option(
       "--source-is-edited",
       "the source is already an edited reel with burned-in text — keep clipyk's graphics off it without waiting on detection",
     )
@@ -600,6 +626,10 @@ function resolveOptionalPath(value: unknown): string | undefined {
   return typeof value === "string" ? resolve(expandHome(value)) : undefined;
 }
 
+function trimOptionalString(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim() ? value.trim() : undefined;
+}
+
 export function parseProduceCommandOpts(
   opts: Record<string, any>,
   command: Command,
@@ -664,6 +694,10 @@ export function parseProduceCommandOpts(
     blooperMarker: opts.blooperMarker,
     collapseRetakes: opts.collapseRetakes,
     sourceFit: enums.sourceFit,
+    wallpaper: opts.wallpaper,
+    frameBg:
+      typeof opts.frameBg === "string" && opts.frameBg.trim() ? opts.frameBg.trim() : undefined,
+    framePadding: opts.framePadding,
     zoom: opts.zoom,
     watermark: opts.watermark,
     captionRetime: opts.captionRetime,
@@ -697,7 +731,7 @@ export function parseProduceCommandOpts(
     redactStyle: opts.redactStyle,
     redactText: opts.redactText,
     redactPattern: opts.redactPattern,
-    shrink: typeof opts.shrink === "string" && opts.shrink.trim() ? opts.shrink.trim() : undefined,
+    shrink: trimOptionalString(opts.shrink),
   };
   return { produceOpts, render, openEditor, aspect };
 }

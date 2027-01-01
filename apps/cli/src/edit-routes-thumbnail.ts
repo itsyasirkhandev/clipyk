@@ -29,11 +29,6 @@ import { type EditContext } from "./edit-context";
 
 const PORTRAIT_MAX_BYTES = 15 * 1024 * 1024;
 const FRAME_BACKGROUND_MAX_BYTES = 15 * 1024 * 1024;
-const FRAME_BG_EXT: Record<string, string> = {
-  "image/jpeg": "jpg",
-  "image/png": "png",
-  "image/webp": "webp",
-};
 
 async function readFallbackThumbnailConcept(workdir: string): Promise<ThumbnailConcept | null> {
   const names = (await readdir(workdir)).filter(
@@ -216,6 +211,45 @@ function sanitizeBackgroundStem(name: string): string {
   );
 }
 
+const FRAME_VIDEO_BG_MAX_BYTES = 50 * 1024 * 1024;
+const FRAME_BG_MEDIA_EXT: Record<string, { ext: string; kind: "image" | "video" }> = {
+  "image/jpeg": { ext: "jpg", kind: "image" },
+  "image/png": { ext: "png", kind: "image" },
+  "image/webp": { ext: "webp", kind: "image" },
+  "video/mp4": { ext: "mp4", kind: "video" },
+  "video/webm": { ext: "webm", kind: "video" },
+  "video/quicktime": { ext: "mov", kind: "video" },
+};
+
+function decodeFrameBackgroundUpload(
+  dataUrl: string,
+):
+  | { ok: true; bytes: Buffer; ext: string; kind: "image" | "video" }
+  | { ok: false; error: string } {
+  const m =
+    /^data:(image\/(?:jpeg|png|webp)|video\/(?:mp4|webm|quicktime));base64,([A-Za-z0-9+/=\s]+)$/.exec(
+      dataUrl,
+    );
+  const meta = m ? FRAME_BG_MEDIA_EXT[m[1]!] : undefined;
+  if (!m || !meta) {
+    return {
+      ok: false,
+      error:
+        "expected a base64 data URL of image/jpeg, image/png, image/webp, video/mp4, video/webm or video/quicktime",
+    };
+  }
+  const bytes = Buffer.from(m[2]!.replace(/\s+/g, ""), "base64");
+  if (bytes.length === 0) return { ok: false, error: "background media decoded to zero bytes" };
+  const maxBytes = meta.kind === "video" ? FRAME_VIDEO_BG_MAX_BYTES : FRAME_BACKGROUND_MAX_BYTES;
+  if (bytes.length > maxBytes) {
+    return {
+      ok: false,
+      error: `background ${meta.kind} too large (${(bytes.length / (1024 * 1024)).toFixed(1)}MB) — the cap is ${maxBytes / (1024 * 1024)}MB`,
+    };
+  }
+  return { ok: true, bytes, ext: meta.ext, kind: meta.kind };
+}
+
 async function handleFrameBackground(
   ctx: EditContext,
   req: IncomingMessage,
@@ -229,29 +263,17 @@ async function handleFrameBackground(
     "expected { name, data: <data URL> }",
   );
   if (input === null) return;
-  const { workdir, body } = input;
-  const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=\s]+)$/.exec(body.data);
-  if (m === null) {
-    send(400, { error: "expected a base64 data URL of image/jpeg, image/png or image/webp" });
+  const decoded = decodeFrameBackgroundUpload(input.body.data);
+  if (!decoded.ok) {
+    send(400, { error: decoded.error });
     return;
   }
-  const bytes = Buffer.from(m[2]!.replace(/\s+/g, ""), "base64");
-  if (bytes.length === 0) {
-    send(400, { error: "background image decoded to zero bytes" });
-    return;
-  }
-  if (bytes.length > FRAME_BACKGROUND_MAX_BYTES) {
-    send(400, {
-      error: `background image too large (${(bytes.length / (1024 * 1024)).toFixed(1)}MB) — the cap is ${FRAME_BACKGROUND_MAX_BYTES / (1024 * 1024)}MB`,
-    });
-    return;
-  }
-  const ext = FRAME_BG_EXT[m[1]!] ?? "webp";
-  const stem = sanitizeBackgroundStem(body.name);
-  const dest = join(workdir, SIDE_IMAGE_SUBDIR, `background-${stem}.${ext}`);
+  const stem = sanitizeBackgroundStem(input.body.name);
+  const relFile = `${SIDE_IMAGE_SUBDIR}/background-${stem}.${decoded.ext}`;
+  const dest = join(input.workdir, relFile);
   await mkdir(dirname(dest), { recursive: true });
-  await atomicWriteBytes(dest, bytes);
-  send(200, { file: `${SIDE_IMAGE_SUBDIR}/background-${stem}.${ext}` });
+  await atomicWriteBytes(dest, decoded.bytes);
+  send(200, { file: relFile, kind: decoded.kind });
 }
 
 async function runThumbnailGenerate(

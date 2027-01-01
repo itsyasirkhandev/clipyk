@@ -481,7 +481,17 @@ export async function runVisualsAndPropsStage(args: {
     renderPublicDirPath: args.renderPublicDirPath,
     captionLines: args.captionLines,
   });
-  const frameStyle = stageFrameStyleAssets(args.overrideDoc, args.work, args.renderPublicDirPath);
+  const frameStyle = stageFrameStyleAssets(
+    args.overrideDoc,
+    args.work,
+    args.renderPublicDirPath,
+    false,
+    {
+      wallpaper: args.opts.wallpaper,
+      frameBg: args.opts.frameBg,
+      framePadding: args.opts.framePadding,
+    },
+  );
 
   const props = {
     videoFileName: basename(renderVideo),

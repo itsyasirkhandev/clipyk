@@ -67,7 +67,16 @@ export const BackgroundSchema = z.discriminatedUnion("type", [
   // wherever this person pointed" without a path-prefix guess — the
   // parse-never-coerce rule applied to file locations.
   z.object({ type: z.literal("wallpaper"), file: z.string().min(1) }),
+  // A looping background video composited behind the framed main video.
+  z.object({ type: z.literal("video"), file: z.string().min(1) }),
 ]);
+
+const VIDEO_BG_EXT_RE = /\.(?:mp4|mov|webm|mkv|m4v)$/i;
+
+/** True when a file path or name refers to a supported background video container. */
+export function isVideoBackgroundFile(file: string): boolean {
+  return VIDEO_BG_EXT_RE.test(file.trim());
+}
 
 export type Background = z.infer<typeof BackgroundSchema>;
 
@@ -347,6 +356,7 @@ export function frameBackgroundCss(
 ): string | undefined {
   switch (bg.type) {
     case "none":
+    case "video":
       return undefined;
     case "color":
       return bg.color;

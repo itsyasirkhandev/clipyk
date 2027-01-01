@@ -155,7 +155,7 @@ export const dangerButton: React.CSSProperties = {
   border: "1px solid #452626",
 };
 
-export type BackgroundKind = "wallpaper" | "color" | "gradient" | "image";
+export type BackgroundKind = "wallpaper" | "color" | "gradient" | "image" | "video";
 
 export const SLIDER_MOVE_KEYS = new Set([
   "ArrowLeft",
