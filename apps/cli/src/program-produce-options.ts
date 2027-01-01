@@ -626,6 +626,10 @@ function resolveOptionalPath(value: unknown): string | undefined {
   return typeof value === "string" ? resolve(expandHome(value)) : undefined;
 }
 
+function trimOptionalString(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim() ? value.trim() : undefined;
+}
+
 export function parseProduceCommandOpts(
   opts: Record<string, any>,
   command: Command,
@@ -727,7 +731,7 @@ export function parseProduceCommandOpts(
     redactStyle: opts.redactStyle,
     redactText: opts.redactText,
     redactPattern: opts.redactPattern,
-    shrink: typeof opts.shrink === "string" && opts.shrink.trim() ? opts.shrink.trim() : undefined,
+    shrink: trimOptionalString(opts.shrink),
   };
   return { produceOpts, render, openEditor, aspect };
 }

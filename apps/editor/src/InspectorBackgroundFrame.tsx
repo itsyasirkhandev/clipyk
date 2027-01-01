@@ -278,16 +278,12 @@ export const BackgroundFrameSection: React.FC<{ edits: ReturnType<typeof useEdit
   // Remove is the way back to a plain full-bleed video.
   const selectBackground = (kind: BackgroundKind): void => {
     setSelectedTab(kind);
+    const seed = active ? base : defaultFrameStyle();
     if (kind === "image" || kind === "video") {
-      if (!active) {
-        edits.setFrameStyle(defaultFrameStyle());
-      }
+      if (!active) edits.setFrameStyle(seed);
       return;
     }
-    edits.setFrameStyle({
-      ...(active ? base : defaultFrameStyle()),
-      background: seedBackground(kind),
-    });
+    edits.setFrameStyle({ ...seed, background: seedBackground(kind) });
   };
   const uploadBackground = (file: File): void => {
     void (async () => {
@@ -306,8 +302,7 @@ export const BackgroundFrameSection: React.FC<{ edits: ReturnType<typeof useEdit
         file: string;
         kind?: "image" | "video";
       };
-      const bgType = kind === "video" || file.type.startsWith("video/") ? "video" : "image";
-      write({ background: { type: bgType, file: stored } });
+      write({ background: { type: kind ?? "image", file: stored } });
     })();
   };
   const TABS: ReadonlyArray<readonly [BackgroundKind, string]> = [

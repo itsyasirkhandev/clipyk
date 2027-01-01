@@ -153,9 +153,10 @@ export const gradientPreviewCss = (start: string, end: string, dir: GradientDire
  * picking a type enables, the footer's Remove disables.
  */
 
+const DIRECT_BG_TABS: ReadonlySet<string> = new Set(["image", "video", "color", "gradient"]);
+
 export function backgroundTabFor(type: Background["type"]): BackgroundKind {
-  if (type === "image" || type === "video" || type === "color" || type === "gradient") return type;
-  return "wallpaper";
+  return DIRECT_BG_TABS.has(type) ? (type as BackgroundKind) : "wallpaper";
 }
 
 function computeRedactionTimePatch(

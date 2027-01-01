@@ -593,23 +593,29 @@ const BackgroundMediaTab: React.FC<
   );
 };
 
-export const BackgroundTabPanels: React.FC<BackgroundTabProps> = (props) => {
-  switch (props.currentTab) {
-    case "color":
-      return <BackgroundColorTab bg={props.bg} swatch={props.swatch} write={props.write} />;
-    case "gradient":
-      return <BackgroundGradientTab bg={props.bg} swatch={props.swatch} write={props.write} />;
-    case "wallpaper":
-      return <BackgroundWallpaperTab bg={props.bg} write={props.write} />;
-    default:
-      return (
-        <BackgroundMediaTab
-          kind={props.currentTab === "video" ? "video" : "image"}
-          bg={props.bg}
-          dragging={props.dragging}
-          setDragging={props.setDragging}
-          uploadBackground={props.uploadBackground}
-        />
-      );
-  }
+const TAB_RENDERERS: Record<BackgroundKind, (p: BackgroundTabProps) => React.ReactElement> = {
+  color: (p) => <BackgroundColorTab bg={p.bg} swatch={p.swatch} write={p.write} />,
+  gradient: (p) => <BackgroundGradientTab bg={p.bg} swatch={p.swatch} write={p.write} />,
+  wallpaper: (p) => <BackgroundWallpaperTab bg={p.bg} write={p.write} />,
+  image: (p) => (
+    <BackgroundMediaTab
+      kind="image"
+      bg={p.bg}
+      dragging={p.dragging}
+      setDragging={p.setDragging}
+      uploadBackground={p.uploadBackground}
+    />
+  ),
+  video: (p) => (
+    <BackgroundMediaTab
+      kind="video"
+      bg={p.bg}
+      dragging={p.dragging}
+      setDragging={p.setDragging}
+      uploadBackground={p.uploadBackground}
+    />
+  ),
 };
+
+export const BackgroundTabPanels: React.FC<BackgroundTabProps> = (props) =>
+  TAB_RENDERERS[props.currentTab](props);
