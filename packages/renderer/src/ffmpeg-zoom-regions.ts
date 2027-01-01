@@ -90,7 +90,9 @@ function computePunchScaleExpr(
     | ReadonlyArray<{ srcIn: number; srcOut: number; outIn?: number; outOut?: number }>
     | undefined,
   punch: { scale?: number; allowed?: readonly boolean[] } | null | undefined,
+  sourceFit?: "cover" | "contain",
 ): string | null {
+  if (sourceFit === "contain") return null;
   const activeScale = punch?.scale ?? 1.07;
   if (!spans || spans.length < 2 || !Number.isFinite(activeScale) || activeScale <= 1.001) {
     return null;
@@ -162,7 +164,7 @@ export function hasActiveOutputZoom(
   if (validFfmpegZoomRegions(regions).length > 0) return true;
   if (!edlZoom || edlZoom.staticCamera) return false;
   return Boolean(
-    computePunchScaleExpr(edlZoom.spans, edlZoom.punch) ||
+    computePunchScaleExpr(edlZoom.spans, edlZoom.punch, edlZoom.sourceFit) ||
     computeZoomPlanScaleExpr(edlZoom.zoomPlan, edlZoom.sourceFit),
   );
 }
@@ -177,7 +179,9 @@ export function appendZoomRegionFilters(
 ): string {
   const valid = validFfmpegZoomRegions(regions);
   const punchExpr =
-    edlZoom && !edlZoom.staticCamera ? computePunchScaleExpr(edlZoom.spans, edlZoom.punch) : null;
+    edlZoom && !edlZoom.staticCamera
+      ? computePunchScaleExpr(edlZoom.spans, edlZoom.punch, edlZoom.sourceFit)
+      : null;
   const planExpr =
     edlZoom && !edlZoom.staticCamera
       ? computeZoomPlanScaleExpr(edlZoom.zoomPlan, edlZoom.sourceFit)

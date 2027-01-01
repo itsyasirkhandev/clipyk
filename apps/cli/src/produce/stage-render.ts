@@ -327,8 +327,8 @@ export async function runRenderAndMasterStage(args: {
     ? new StageAnimator(
         "MASTERING",
         audioEnhance !== "off"
-          ? `Audio enhancement (${audioEnhance}) + dual-pass loudness normalization (EBU R128)...`
-          : "Dual-pass loudness normalization (EBU R128 broadcast standard)...",
+          ? `Audio enhancement (${audioEnhance}) + loudness normalization (EBU R128)...`
+          : "Loudness normalization (EBU R128 broadcast standard)...",
         "master",
       ).start()
     : null;

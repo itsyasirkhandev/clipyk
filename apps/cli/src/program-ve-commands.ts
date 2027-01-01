@@ -57,7 +57,7 @@ export function registerVeCommands(program: Command): void {
     .option("-o, --out <path>", "output synced video path")
     .option("--max-offset <sec>", "maximum offset search window in seconds", parseFloat)
     .option("--dry-run", "compute offset and confidence without muxing", false)
-    .option("--audio-enhance <preset>", "off | clean | studio")
+    .option("--audio-enhance <preset>", "off | clean | studio | speech-enhance")
     .option("--json", "print JSON result to stdout", false)
     .action(async (video: string, audio: string, opts) => {
       const enhance =
@@ -80,7 +80,7 @@ export function registerVeCommands(program: Command): void {
     )
     .argument("<input>", "input audio or video file")
     .option("-o, --out <path>", "output mastered file path")
-    .option("--preset <preset>", "off | clean | studio", "studio")
+    .option("--preset <preset>", "off | clean | studio | speech-enhance", "studio")
     .option("--json", "print JSON result to stdout", false)
     .action(async (input: string, opts) => {
       const preset = AudioEnhancePresetSchema.parse(opts.preset);

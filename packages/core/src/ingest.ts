@@ -387,6 +387,10 @@ export async function makeMezzanine(
  *   and afftdn (FFT noise reduction with -25 dB noise floor) to remove background hiss/fan noise.
  * - "studio": adds de-essing and a subtle presence boost (treble +2 dB at 3 kHz)
  *   for a crisp, polished vocal tone.
+ * - "speech-enhance": broadcast vocal enhancement inspired by studio podcast
+ *   processors — 80 Hz rumble cut, two-stage adaptive FFT denoise, gentle
+ *   noise gate, warmth/mud-cut/presence/air EQ, de-essing, vocal compression,
+ *   and peak-safe EBU R128 loudness normalization.
  */
 export function audioMasterFilter(enhance?: AudioEnhancePreset): string {
   const filters: string[] = [];
@@ -394,6 +398,19 @@ export function audioMasterFilter(enhance?: AudioEnhancePreset): string {
     filters.push("highpass=f=80", "afftdn=nf=-25");
   } else if (enhance === "studio") {
     filters.push("highpass=f=80", "afftdn=nf=-25", "deesser", "treble=g=2:f=3000");
+  } else if (enhance === "speech-enhance") {
+    filters.push(
+      "highpass=f=80:poles=2",
+      "afftdn=nr=20:nf=-28:tn=1",
+      "afftdn=nr=10:nf=-32:tn=1",
+      "agate=threshold=0.02:ratio=2.5:attack=10:release=180:makeup=1",
+      "equalizer=f=180:t=q:w=1.2:g=1.5",
+      "equalizer=f=320:t=q:w=1.4:g=-2",
+      "equalizer=f=3500:t=q:w=1.2:g=2.5",
+      "treble=g=1.5:f=10000",
+      "deesser=i=0.4:m=0.5:f=0.5:s=o",
+      "acompressor=threshold=-20dB:ratio=3:attack=8:release=120:makeup=2",
+    );
   }
   filters.push("loudnorm=I=-16:TP=-1.5:LRA=11");
   return filters.join(",");

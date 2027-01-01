@@ -500,7 +500,7 @@ export function appendStageLayoutFilters(params: StageLayoutFilterParams): Stage
     params.filterParts.push(`${baseInLabel}split=2[vstg_bg_in][vstg_fg_in]`);
     params.filterParts.push(
       `[vstg_bg_in]scale=${stageW}:${stageH}:force_original_aspect_ratio=increase:flags=lanczos,` +
-        `crop=${stageW}:${stageH},gblur=sigma=28,lutyuv=y='16+(val-16)*0.55',setsar=1[vstg_bg]`,
+        `crop=${stageW}:${stageH},gblur=sigma=28,lutyuv=y='16+(val-16)*0.55':u='128+(val-128)*0.55':v='128+(val-128)*0.55',setsar=1[vstg_bg]`,
     );
     params.filterParts.push(
       `[vstg_fg_in]scale=${stageW}:${stageH}:force_original_aspect_ratio=decrease:flags=lanczos,setsar=1[vstg_fg]`,
