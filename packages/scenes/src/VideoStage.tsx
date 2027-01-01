@@ -131,7 +131,12 @@ export const VideoStage: React.FC<{
   });
 
   return (
-    <StageShell frameStyle={props.frameStyle} chrome={computed.chrome} themeBg={props.theme.bg}>
+    <StageShell
+      frameStyle={props.frameStyle}
+      chrome={computed.chrome}
+      themeBg={props.theme.bg}
+      shellZoomStyle={computed.shellZoomStyle}
+    >
       <StageContent
         colorGrade={props.colorGrade}
         computed={computed}
@@ -153,13 +158,18 @@ const StageShell: React.FC<{
   frameStyle: FrameStyle | undefined;
   chrome: ReturnType<typeof computeVideoStageState>["chrome"];
   themeBg: string;
+  shellZoomStyle: React.CSSProperties | undefined;
   children: React.ReactNode;
-}> = ({ frameStyle, chrome, themeBg, children }) => {
+}> = ({ frameStyle, chrome, themeBg, shellZoomStyle, children }) => {
   if (!frameStyle || !chrome) return <AbsoluteFill>{children}</AbsoluteFill>;
   return (
-    <FramedStageChrome frameStyle={frameStyle} chrome={chrome} themeBg={themeBg}>
-      {children}
-    </FramedStageChrome>
+    <AbsoluteFill style={{ overflow: "hidden" }}>
+      <AbsoluteFill style={shellZoomStyle}>
+        <FramedStageChrome frameStyle={frameStyle} chrome={chrome} themeBg={themeBg}>
+          {children}
+        </FramedStageChrome>
+      </AbsoluteFill>
+    </AbsoluteFill>
   );
 };
 
@@ -352,6 +362,17 @@ function buildStageMediaStyle(
   };
 }
 
+function resolveShellZoomStyle(
+  chrome: ReturnType<typeof frameGeometry> | undefined,
+  regionZoom: ReturnType<typeof zoomRegionTransformAt>,
+): React.CSSProperties | undefined {
+  if (!chrome || regionZoom.scale <= 1.0005) return undefined;
+  return {
+    transform: `scale(${regionZoom.scale.toFixed(4)})`,
+    transformOrigin: `${regionZoom.originX * 100}% ${regionZoom.originY * 100}%`,
+  };
+}
+
 function computeVideoStageState(args: {
   cues: SceneCue[];
   t: number;
@@ -392,9 +413,10 @@ function computeVideoStageState(args: {
   const activeCue = activeCueAt(cues, t);
   const fitContain = Boolean(sourceFit === "contain" && sourceSize);
   const regionZoom = zoomRegionTransformAt(zoomRegions, t);
+  const shellZoomStyle = resolveShellZoomStyle(chrome, regionZoom);
   const contentTransform = resolveStageContentTransform(
     zoomPlan,
-    regionZoom.scale,
+    shellZoomStyle ? 1 : regionZoom.scale,
     slot,
     activeCue?.video,
     fitContain,
@@ -410,6 +432,7 @@ function computeVideoStageState(args: {
     activeCueId: activeCue?.id,
     fitContain,
     gradeId,
+    shellZoomStyle,
     slotStyle: buildStageSlotStyle(slot, wPx, hPx, slotBg),
     mediaStyle: buildStageMediaStyle(slot, gradeId, contentTransform, regionZoom),
   };

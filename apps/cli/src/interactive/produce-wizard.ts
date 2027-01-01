@@ -544,12 +544,12 @@ async function promptFrameBackground(extras: ProduceExtras): Promise<void> {
     ).trim();
   }
   const padRaw = await promptTrimmedOptional(
-    "Frame padding in px (0–300, empty = default 60)",
-    "60",
+    "Frame padding % per axis (0–30, empty = default 5)",
+    "5",
   );
   if (padRaw !== undefined) {
     const pad = Number.parseInt(padRaw, 10);
-    if (Number.isInteger(pad) && pad >= 0 && pad <= 300) extras.framePadding = pad;
+    if (Number.isInteger(pad) && pad >= 0 && pad <= 30) extras.framePadding = pad;
   }
 }
 

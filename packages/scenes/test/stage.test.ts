@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { SceneCue } from "@clipyk/core";
+import type { Layout, SceneComponentId, SceneCue } from "@clipyk/core";
+import { estimateHeightPx } from "../src/fit";
 import {
   CAPTION_HALF_BAND,
   DEFAULT_FACE,
@@ -8,6 +9,8 @@ import {
   LAYOUT_TRANSITION_SEC,
   PORTRAIT_FRAME,
   backdropOpacityAt,
+  captionAnchorAt,
+  graphicSlotFor,
   headFitsSlot,
   layoutSlots,
   objectPosYFor,
@@ -217,5 +220,36 @@ describe("caption + backdrop timelines", () => {
     const chained = [cue("split-left", 2, 6), cue("split-right", 6, 10)];
     expect(backdropOpacityAt(chained, 6 - 0.01)).toBe(1);
     expect(backdropOpacityAt(chained, 6 + 0.01)).toBe(1);
+  });
+});
+
+describe("invalid and legacy sceneCue guards", () => {
+  it("falls back to full-bleed for missing, unknown, or prototype-key layouts", () => {
+    const fallback = layoutSlots("full-bleed");
+    expect(layoutSlots("overlay" as Layout)).toEqual(fallback);
+    expect(layoutSlots(undefined as unknown as Layout)).toEqual(fallback);
+    expect(layoutSlots("toString" as Layout)).toEqual(fallback);
+
+    const landscape = { width: 1920, height: 1080 };
+    expect(layoutSlots("overlay" as Layout, undefined, [], landscape)).toEqual(
+      layoutSlots("full-bleed", undefined, [], landscape),
+    );
+  });
+
+  it("keeps graphicSlotFor, videoSlotAt, and captionAnchorAt total on unknown layouts", () => {
+    expect(graphicSlotFor({ layout: "overlay" as Layout })).toEqual(
+      graphicSlotFor({ layout: "full-bleed" }),
+    );
+    expect(videoSlotAt([cue("overlay" as Layout, 0, 5)], 2)).toEqual(
+      layoutSlots("full-bleed").video,
+    );
+    expect(captionAnchorAt([cue(undefined as unknown as Layout, 0, 5)], 2)).toBe(
+      layoutSlots("full-bleed").captionAnchor,
+    );
+  });
+
+  it("returns 0 height instead of throwing for unknown component IDs", () => {
+    expect(estimateHeightPx("LegacyLowerThird" as SceneComponentId, {}, 600)).toBe(0);
+    expect(estimateHeightPx("constructor" as SceneComponentId, {}, 600)).toBe(0);
   });
 });

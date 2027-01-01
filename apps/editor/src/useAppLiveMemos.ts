@@ -207,9 +207,10 @@ function resolveCoverField(renderProps: RawRenderProps) {
   };
 }
 
-function resolveFrameStylePreview(doc: OverrideDoc) {
-  if (doc.frameStyle === undefined) return undefined;
-  return { ...doc.frameStyle, background: previewBackground(doc.frameStyle.background) };
+function resolveFrameStylePreview(doc: OverrideDoc, baseFrameStyle?: RawRenderProps["frameStyle"]) {
+  const effective = doc.frameStyle ?? baseFrameStyle;
+  if (effective === undefined) return undefined;
+  return { ...effective, background: previewBackground(effective.background) };
 }
 
 function buildBaseLiveProductionWithSplits(args: {
@@ -255,7 +256,7 @@ function buildBaseLiveProductionWithSplits(args: {
     captionsHidden: renderProps.captionsHiddenByFlag === true || doc.captionsHidden === true,
     graphicsHidden: doc.graphicsHidden === true,
     colorGrade: liveGradeSpec(doc.colorGrade, renderProps.colorGrade, lutPreviewSpec),
-    frameStyle: resolveFrameStylePreview(doc),
+    frameStyle: resolveFrameStylePreview(doc, renderProps.frameStyle),
     videoFileName:
       !renderProps.videoFileName || /^(?:https?|blob|data):/.test(renderProps.videoFileName)
         ? renderProps.videoFileName

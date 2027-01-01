@@ -1,14 +1,19 @@
 name: Docs
 
 # Publishes `docs/site/` (the self-contained single-page reference and live editor)
-# as the GitHub Pages site root. Deliberately NOT Pages' "deploy from /docs folder"
-# mode: that would also serve PHASE0.md, PHASE1.md and the findings log as
-# raw markdown at public URLs. Only the site directory ships.
+# as the GitHub Pages site root. `docs/site/editor.html` is generated fresh during
+# this workflow instead of being committed to git so the hosted editor never drifts.
 on:
   push:
     branches: [main]
     paths:
       - "docs/site/**"
+      - "apps/editor/**"
+      - "packages/core/**"
+      - "packages/scenes/**"
+      - "packages/renderer/**"
+      - "scripts/build-standalone-editor.ts"
+      - "scripts/standalone-shim-*.ts"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -28,6 +33,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-pages-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            bun-pages-${{ runner.os }}-
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - run: bun run build:standalone --no-build -o docs/site/editor.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

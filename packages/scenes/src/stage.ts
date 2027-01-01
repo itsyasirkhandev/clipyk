@@ -202,7 +202,11 @@ export function layoutSlots(
   textBands: readonly SourceBand[] = [],
   frame: FrameSize = PORTRAIT_FRAME,
 ): StageSlots {
-  const spec = LAYOUT_SPECS[layout](frame.width > frame.height);
+  const specFn =
+    typeof layout === "string" && Object.hasOwn(LAYOUT_SPECS, layout)
+      ? LAYOUT_SPECS[layout]
+      : LAYOUT_SPECS["full-bleed"];
+  const spec = specFn(frame.width > frame.height);
   const objectPosY = avoidSlicingText(
     objectPosYFor(spec.rect, face, frame),
     spec.rect,

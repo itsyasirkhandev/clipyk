@@ -1,6 +1,6 @@
 # clipyk
 
-> Local-first CLI (`clipyk`, alias `ve`) and web video editor for talking-head takes and screen recordings: silence and filler cuts, word-timed captions, OCR redaction, 18 code-rendered scene types, 3D isometric diagrams, native `.motion` DSL, browserless motion graphics (FFmpeg + Skia + Takumi), and global skills for AI coding agents.
+> Local-first CLI (`clipyk`, alias `ve`) and web video editor for talking-head takes and screen recordings: silence and filler cuts, word-timed captions, OCR redaction, 26 code-rendered scene types, 3D isometric diagrams, native `.motion` DSL, browserless motion graphics (FFmpeg + Skia + Takumi), and global skills for AI coding agents.
 
 - Docs: https://itsyasirkhandev.github.io/clipyk/
 - Live Web Editor: https://itsyasirkhandev.github.io/clipyk/editor.html
@@ -135,7 +135,7 @@ Every `clipyk` command also runs under the `ve` alias.
 | --- | --- |
 | `clipyk` | CLI (`clipyk` / `ve`), web editor, and bundled creator skills |
 | `@clipyk-cli/core` | Framework-free schemas, transcription, cuts, captions, framing, and LLM producer |
-| `@clipyk-cli/scenes` | Shared React scene components (18 types), caption themes, and stage geometry |
+| `@clipyk-cli/scenes` | Shared React scene components (26 types), caption themes, and stage geometry |
 | `@clipyk-cli/renderer` | FFmpeg, `@napi-rs/canvas`, `takumi-js`, Pretext, WebCodecs, and 3D isometric engines |
 
 Encoding note: On CPU-only machines, piping `@napi-rs/canvas` frames via `encodeFramesWithFfmpeg` (Bun `FileSink` + FFmpeg `libx264 veryfast`, 95.36 fps) is 1.44x faster than single-worker software `@napi-rs/webcodecs` (66.42 fps with `ondequeue` backpressure).
@@ -164,7 +164,7 @@ Only if modifying clipyk itself: requires Bun `>= 1.5`. Run `bun run test`, `bun
 - `ve pack <workdir> [-o out.clipyk] [--include-video] [--no-prune] [--dry-run]` / `ve unpack <bundle.clipyk> [-o dir]` — portable pruned PKZIP project bundles with SHA-256 manifest verification and zip-slip protection.
 - `ve motion still|sheet|render <file.motion> --solo <id,...> --checkerboard` — isolate named `.motion` elements (`id=<name>`) on an alpha checkerboard for 2-pass visual QA.
 - `ve shrink <input> --target <preset|size> [--gif] [--dry-run] [--json]` / `ve schema shrink --json` — size-capped video and 2-pass animated GIF compression for Discord, WhatsApp, email, or exact byte caps (also available via `ve produce --shrink <preset|size>`).
-- `ve produce --wallpaper <1-17> | --frame-bg <image|video|color> [--frame-padding <px>]` — frame video over 17 bundled studio wallpapers, custom images, CSS colors, or looped background videos (`.mp4`/`.mov`/`.webm`/`.mkv`); `--screen-plan` zooms and `zoomRegions` scale the full composited canvas with the background.
+- `ve produce --wallpaper <1-17> | --frame-bg <image|video|color> [--frame-padding <pct>]` — frame video over 17 bundled studio wallpapers, custom images, CSS colors, or looped background videos (`.mp4`/`.mov`/`.webm`/`.mkv`); `--screen-plan` zooms and `zoomRegions` scale the full composited canvas with the background.
 - `ve produce --source-fit contain` — shows the full source frame inset over a dimmed blurred backdrop (ideal for landscape screen recordings in `9:16` or mismatched aspects).
 - `ve luts list|import|remove` & `--color-grade <preset|lut.cube>` — import `.cube` LUT packs and stack up to 3 LUT layers with live web preview and single-pass 33³ FFmpeg export.
 - Audio, SFX, relight & camera pacing — `--audio-enhance speech-enhance` (or `ve audio --preset speech-enhance`), tactile UI micro-foley and ascending pitch-ladder SFX (`--sfx` / `--sfx-plan`), AI subject relighting (`relight` in `overrides.json`), and automatic/custom camera `zoom-plan` / `zoomRegions`.

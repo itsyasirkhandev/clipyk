@@ -25,7 +25,7 @@ export interface ProduceExtras {
   wallpaper?: string;
   /** Custom image, seamlessly looped video, or CSS color for `--frame-bg`. */
   frameBg?: string;
-  /** Frame canvas padding in pixels (`0`–`300`) for `--frame-padding`. */
+  /** Frame canvas padding percentage per axis (`0`–`30`) for `--frame-padding`. */
   framePadding?: number;
   colorGrade?: string;
   speaker?: string;

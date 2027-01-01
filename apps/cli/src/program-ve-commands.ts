@@ -20,6 +20,7 @@ import { fetchIconifySvg, searchIconify } from "./iconify";
 import { runFeedbackCommand } from "./edit-routes-feedback";
 import { resolveWorkdirArgument } from "./program-helpers";
 import { runSchemaCommand } from "./schema-cmd";
+import { runCapabilitiesCommand } from "./capabilities-cmd";
 import { runPatchCommand } from "./patch-cmd";
 import { runPackCommand, runUnpackCommand } from "./pack-cmd";
 import { runSignalsCommand } from "./signals-cmd";
@@ -114,6 +115,14 @@ export function registerVeCommands(program: Command): void {
         dsr: opts.dsr,
         json: opts.json === true,
       });
+    });
+
+  program
+    .command("capabilities")
+    .description("print live produce capabilities (presets, themes, extras, components)")
+    .option("--json", "output raw JSON capabilities manifest", false)
+    .action((opts: { json?: boolean }) => {
+      runCapabilitiesCommand({ json: opts.json === true });
     });
 
   program

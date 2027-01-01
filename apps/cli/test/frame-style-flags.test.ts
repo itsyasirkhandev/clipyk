@@ -11,9 +11,10 @@ describe("CLI frame style flags (--wallpaper, --frame-bg, --frame-padding)", () 
   });
 
   it("enables frameStyle with a bundled studio wallpaper via --wallpaper 1..17", () => {
-    const resolved = resolveCliFrameStyle(undefined, { wallpaper: 7, framePadding: 48 });
+    const resolved = resolveCliFrameStyle(undefined, { wallpaper: 7, framePadding: 12 });
     expect(resolved?.background).toEqual({ type: "wallpaper", file: wallpaperFile(7) });
-    expect(resolved?.padding).toBe(48);
+    expect(resolved?.padding).toBe(12);
+    expect(resolveCliFrameStyle(undefined, { wallpaper: 7, framePadding: 99 })?.padding).toBe(30);
   });
 
   it("detects looped video, static image, and CSS color values for --frame-bg", () => {

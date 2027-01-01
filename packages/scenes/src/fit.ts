@@ -248,6 +248,7 @@ export function estimateHeightPx(
   widthPx: number,
   heightPx = Infinity,
 ): number {
+  if (!Object.hasOwn(HEIGHT_ESTIMATORS, component)) return 0;
   return HEIGHT_ESTIMATORS[component](props, widthPx, heightPx);
 }
 

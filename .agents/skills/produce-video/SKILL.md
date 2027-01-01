@@ -24,6 +24,16 @@ Before finalizing defaults or designing scenes/graphics, check whether the user 
 - Read `taste.md` and inspect matching `style-sheet.jpg` contact sheets (plus `proxy.mp4` only if the user asks to match a specific past video's pacing/motion).
 - Check `graphics` in the context pack so you reuse or fork existing `.motion`, isometric diagram, or `takumi`/Canvas sources instead of rebuilding recurring graphics from scratch.
 
+### 0a-capabilities. Query Live CLI Capabilities (Single Source of Truth)
+
+Before presenting Step 1 options, run:
+
+```sh
+ve capabilities --json
+```
+
+Use its live output (`audioEnhancePresets`, `colorGradePresetIds`, `captionThemes`, `aspectRatios`, `resolutions`, `cleanupLevels`, `shrinkPresets`, `wallpaperRange`, `frameBackgroundTypes`, `sceneComponentIds`, `wizardExtras`) as the authoritative option list so new presets or flags are never missed.
+
 ### 0b. Silent Pre-Flight Inspection (Annotate Smart Defaults, Never Hide Options)
 
 Once the video is on disk, inspect it silently in the sandbox before presenting the wizard options (never inspect raw >100 MB videos directly with a binary file viewer—always use `ffprobe` + extracted JPEG frames):
@@ -88,7 +98,7 @@ Present **all 5 agent-applicable Extras categories** from `produce-wizard-option
    - Cut flubbed takes on a spoken word (`--blooper-marker`)
 2. **Look & Framing**:
    - Show the whole frame instead of cropping (`--source-fit contain` — pre-recommended for landscape sources targeting `9:16`; renders over a dimmed blurred backdrop and disables cut punch-ins/idle zoom, while both `--screen-plan` zooms and explicit `zoomRegions` zoom the full output canvas with the backdrop while keeping overlays and captions crisp on top)
-   - Frame over a bundled studio wallpaper (`--wallpaper 1..17`), custom image/color, or seamlessly looped background video (`--frame-bg <image|video|color>`, optional `--frame-padding <px>`); `--screen-plan` zooms and `zoomRegions` zoom the full canvas with the background
+   - Frame over a bundled studio wallpaper (`--wallpaper 1..17`), custom image/color, or seamlessly looped background video (`--frame-bg <image|video|color>`, optional `--frame-padding <pct>`); `--screen-plan` zooms and `zoomRegions` zoom the full canvas with the background
    - Subject relighting (`relight` in `overrides.json`) and tactile UI micro-foley / pitch-ladder SFX (`--sfx-plan`), plus camera `zoom-plan` / `--no-zoom`
    - Apply a color grade preset, `.cube` LUT pack, or stacked LUTs (`--color-grade`: `talking-head`, `teal-orange`, `filmic-fade`, `cwa`, `punchy`, `mono`, or `.cube` LUT from `~/.clipyk/luts`; import packs via `ve luts import` and stack up to 3 LUT layers via `ve patch` `setColorGrade`)
    - No punch-in zooms at cuts (`--no-jump-cuts` — pre-recommended for landscape sources)
@@ -118,7 +128,7 @@ Present **all 5 agent-applicable Extras categories** from `produce-wizard-option
 Mirror `produce-wizard.ts`'s follow-up prompts for any selected extra that needs a sub-choice or value:
 
 - **Caption theme** → `default` | `founder` | `punch` | `boxed` | `minimal` | `creator` (plus optional `--accent <hex|name>`)
-- **Frame background (`--wallpaper` / `--frame-bg` / `--frame-padding`)** → bundled studio wallpaper (`1`–`17`), custom image path, seamlessly looped background video path/URL (`.mp4`/`.mov`/`.webm`/`.mkv`), or CSS color, plus optional padding (`0`–`300`, default `60`)
+- **Frame background (`--wallpaper` / `--frame-bg` / `--frame-padding`)** → bundled studio wallpaper (`1`–`17`), custom image path, seamlessly looped background video path/URL (`.mp4`/`.mov`/`.webm`/`.mkv`), or CSS color, plus optional padding percentage (`0`–`30`, default `5`)
 - **Subject relighting (`relight`)** → lighting preset & intensity in `overrides.json`
 - **Color grade** → `talking-head` | `teal-orange` | `filmic-fade` | `cwa` | `punchy` | `mono` | custom `.cube` LUT (or stacked multi-LUT `layers` via `ve luts list --json` + `ve patch` `setColorGrade`)
 - **Speech audio enhancement** → `off` | `clean` | `studio` | `speech-enhance`
