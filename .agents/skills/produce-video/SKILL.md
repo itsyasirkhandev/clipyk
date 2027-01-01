@@ -85,7 +85,7 @@ Present **all 5 agent-applicable Extras categories** from `produce-wizard-option
    - Add custom terms/brand names for accurate spelling (`--dictionary`)
    - Cut flubbed takes on a spoken word (`--blooper-marker`)
 2. **Look & Framing**:
-   - Show the whole frame instead of cropping (`--source-fit contain` — pre-recommended for landscape sources targeting `9:16`; renders over a dimmed blurred backdrop and disables cut punch-ins/idle zoom, while `screen-plan` zooms stay inside the source frame and explicit `zoomRegions` zoom the full output canvas)
+   - Show the whole frame instead of cropping (`--source-fit contain` — pre-recommended for landscape sources targeting `9:16`; renders over a dimmed blurred backdrop and disables cut punch-ins/idle zoom, while both `--screen-plan` zooms and explicit `zoomRegions` zoom the full output canvas with the backdrop while keeping overlays and captions crisp on top)
    - Apply a color grade preset, `.cube` LUT pack, or stacked LUTs (`--color-grade`: `talking-head`, `teal-orange`, `filmic-fade`, `cwa`, `punchy`, `mono`, or `.cube` LUT from `~/.clipyk/luts`; import packs via `ve luts import` and stack up to 3 LUT layers via `ve patch` `setColorGrade`)
    - No punch-in zooms at cuts (`--no-jump-cuts` — pre-recommended for landscape sources)
    - Static camera / disable all auto zoom & idle push (`--no-zoom`)

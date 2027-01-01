@@ -20,9 +20,14 @@ import {
   type FfmpegOverlaySpec,
   type FfmpegSfxSpec,
   type FfmpegWatermarkSpec,
+  type PostStageMediaParams,
 } from "./ffmpeg-filtergraph-post";
 import { appendRedactionFilters } from "./ffmpeg-redactions";
-import { appendScreenFocusFilters } from "./ffmpeg-screen-focus";
+import {
+  appendScreenFocusHighlights,
+  hasActiveScreenFocusZoom,
+  mapScreenFocusToCanvas,
+} from "./ffmpeg-screen-focus";
 import type { FfmpegSceneGraphicSpec } from "./ffmpeg-scenes";
 import { appendSceneAudioVolumeFilters, appendStageLayoutFilters } from "./ffmpeg-stage";
 import { escapeFilterPath } from "./ffmpeg-subtitles";
@@ -58,21 +63,9 @@ export interface FrameGraphSpec {
   border?: string;
 }
 
-interface SharedFinalizeParams {
-  width: number;
-  height: number;
-  fps?: number;
+interface SharedFinalizeParams extends PostStageMediaParams {
   cropVf?: string;
-  assPath?: string | null;
-  assFontsDir?: string | null;
   stageLayout?: FfmpegStageLayoutSpec;
-  sceneGraphics?: readonly FfmpegSceneGraphicSpec[];
-  behindSpeakerMatte?: { mattePath: string; windows: readonly [number, number][] } | null;
-  overlays?: readonly FfmpegOverlaySpec[];
-  watermark?: FfmpegWatermarkSpec;
-  coverInVideo?: FfmpegCoverSpec;
-  zoomRegions?: readonly ZoomRegion[];
-  edlZoom?: EdlZoomParams;
 }
 
 interface VideoGraphResult {
@@ -277,6 +270,7 @@ function resolvePostStageSpecs(params: SharedFinalizeParams) {
   const validOverlays = (params.overlays ?? []).filter(isValidFfmpegOverlay);
   const hasExtraPost =
     validSceneGraphics.length > 0 ||
+    hasActiveScreenFocusZoom(params.screenFocus) ||
     hasActiveOutputZoom(params.zoomRegions, params.edlZoom) ||
     Boolean(params.watermark || params.coverInVideo);
   return { validSceneGraphics, validOverlays, hasExtraPost };
@@ -306,6 +300,7 @@ function finalizeWithPostStage(
     overlays: validOverlays,
     watermark: params.watermark,
     coverInVideo: params.coverInVideo,
+    screenFocus: params.screenFocus,
     zoomRegions: params.zoomRegions,
     edlZoom: params.edlZoom,
   });
@@ -556,12 +551,7 @@ export function buildFfmpegFilterGraph(params: {
     params.redactions,
     params.sourceSize ?? { width: params.width, height: params.height },
   );
-  videoOutLabel = appendScreenFocusFilters(
-    filterParts,
-    videoOutLabel,
-    params.screenFocus,
-    params.sourceSize ?? { width: params.width, height: params.height },
-  );
+  videoOutLabel = appendScreenFocusHighlights(filterParts, videoOutLabel, params.screenFocus);
 
   if (params.colorGradeLutPath) {
     filterParts.push(
@@ -576,8 +566,24 @@ export function buildFfmpegFilterGraph(params: {
     params.sceneAudioCues,
   );
   const resolvedCropVf = params.cropVf ?? buildFramingTimelineCropVf(params.framingTimeline, spans);
-  const graphParams =
-    resolvedCropVf === params.cropVf ? params : { ...params, cropVf: resolvedCropVf };
+  const canvasSize = { width: params.width, height: params.height };
+  const useInsetMapping =
+    Boolean(params.frame) ||
+    params.stageLayout?.sourceFit === "contain" ||
+    (!params.stageLayout && !resolvedCropVf);
+  const mappedScreenFocus = useInsetMapping
+    ? mapScreenFocusToCanvas(
+        params.screenFocus,
+        params.sourceSize,
+        canvasSize,
+        params.frame?.geometry.content,
+      )
+    : params.screenFocus;
+  const graphParams = {
+    ...params,
+    ...(resolvedCropVf !== params.cropVf ? { cropVf: resolvedCropVf } : {}),
+    screenFocus: mappedScreenFocus,
+  };
   const videoGraph = graphParams.frame
     ? finalizeFramedFilterGraph(filterParts, videoOutLabel, baseAudioLabel, {
         ...graphParams,
