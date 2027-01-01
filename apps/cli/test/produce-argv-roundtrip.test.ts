@@ -434,4 +434,22 @@ describe("coding-CLI agent and codex-cli roundtrip", () => {
     expect(opts.llmModel).toBe("gpt-6.2-sol");
     expect(opts.llmEffort).toBe("xhigh");
   });
+
+  it("lists frameBackground in the extras menu and round-trips wallpaper, frameBg, and framePadding", async () => {
+    for (const graphics of [false, true]) {
+      const entry = extrasFor(graphics).find((e) => e.value === "frameBackground");
+      expect(entry?.hint).toBe("--wallpaper / --frame-bg");
+    }
+    const wallpaperOpts = await parse(
+      produceArgv(answers({ extras: { wallpaper: "7", framePadding: 48 } })),
+    );
+    expect(wallpaperOpts.wallpaper).toBe(7);
+    expect(wallpaperOpts.framePadding).toBe(48);
+
+    const videoBgOpts = await parse(
+      produceArgv(answers({ extras: { frameBg: "./loop.mp4", framePadding: 80 } })),
+    );
+    expect(videoBgOpts.frameBg).toBe("./loop.mp4");
+    expect(videoBgOpts.framePadding).toBe(80);
+  });
 });

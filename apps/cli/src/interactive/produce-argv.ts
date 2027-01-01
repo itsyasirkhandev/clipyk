@@ -21,6 +21,12 @@ import type {
 export interface ProduceExtras {
   clip?: number;
   sourceFit?: "cover" | "contain";
+  /** Bundled studio wallpaper index (`1`–`17`) for `--wallpaper`. */
+  wallpaper?: string;
+  /** Custom image, seamlessly looped video, or CSS color for `--frame-bg`. */
+  frameBg?: string;
+  /** Frame canvas padding in pixels (`0`–`300`) for `--frame-padding`. */
+  framePadding?: number;
   colorGrade?: string;
   speaker?: string;
   dictionary?: string;
@@ -106,7 +112,7 @@ export interface ProduceExtras {
   captionTheme?: CaptionThemeId;
   /** Opt-in AI caption phrase choreography (`--choreograph-captions`). */
   choreographCaptions?: boolean;
-  /** Built-in speech audio enhancement preset (`off | clean | studio`).
+  /** Built-in speech audio enhancement preset (`off | clean | studio | speech-enhance`).
    * `"off"` is the CLI's default, so `produceArgv` elides it. */
   audioEnhance?: AudioEnhancePreset;
   /** Output path for a generated cover image (`--cover <path>`). */
@@ -159,6 +165,9 @@ function pushNonDefault(
 function appendFramingAndSpeechFlags(argv: string[], e: ProduceExtras): void {
   if (e.clip !== undefined) argv.push("--clip", String(e.clip));
   pushIf(argv, e.sourceFit === "contain", "--source-fit", "contain");
+  pushVal(argv, "--wallpaper", e.wallpaper);
+  pushVal(argv, "--frame-bg", e.frameBg);
+  if (e.framePadding !== undefined) argv.push("--frame-padding", String(e.framePadding));
   pushVal(argv, "--color-grade", e.colorGrade);
   pushVal(argv, "--speaker", e.speaker);
   pushVal(argv, "--dictionary", e.dictionary);

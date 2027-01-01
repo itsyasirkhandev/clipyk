@@ -80,6 +80,12 @@ const EXTRAS = [
     hint: "--source-fit contain",
   },
   {
+    value: "frameBackground",
+    category: "Look & Framing",
+    label: "Frame over a studio wallpaper, image, looped video, or color",
+    hint: "--wallpaper / --frame-bg",
+  },
+  {
     value: "colorGrade",
     category: "Look & Framing",
     label: "Apply a color grade preset or .cube LUT",
@@ -114,7 +120,7 @@ const EXTRAS = [
   {
     value: "audioEnhance",
     category: "Audio & SFX",
-    label: "Enhance speech audio (clean / studio)",
+    label: "Enhance speech audio (clean / studio / speech-enhance)",
     hint: "--audio-enhance",
   },
   // Watermark/youtube polarity: OFF is the default and the entry only ever

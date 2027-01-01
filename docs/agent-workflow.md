@@ -88,7 +88,7 @@ When a user uploads a video directly to the AI agent instead of running the term
 
 ### Step 1: Full Interactive CLI-Parity Intake (Show All Options)
 
-Use what you observed in Step 0 to summarize the media and highlight recommended defaults—**without hiding or skipping CLI wizard options**. Always use your **interactive user input tool** (`ask_question` when available) so the user sees and can select from every CLI wizard step and category (batched cleanly into up to 3 questions per call, using multi-select for optional extras), mirroring the exact interactive CLI experience (`produce-wizard.ts` / `produce-wizard-options.ts` / `produce-wizard-state.ts`, omitting only `--llm` since the agent is the LLM, and gating `graphicsClip`, `sfx`, and `screenTaste` on Graphics = Yes):
+Use what you observed in Step 0 to summarize the media and highlight recommended defaults—**without hiding or skipping CLI wizard options**. Always use your **interactive user input tool** (`ask_question` when available) so the user sees and can select from every CLI wizard step and category (batched cleanly into up to 3 questions per call, using multi-select for optional extras), mirroring the exact interactive CLI experience (`produce-wizard.ts` / `produce-wizard-options.ts` / `produce-wizard-state.ts`, omitting only `--llm` and `--agent` since the agent is the LLM; in `--no-llm` mode, `--screen-plan` and `--sfx-plan` stay available even when Graphics = No):
 
 0. **Audio Workflow** (when the video has an audio stream and no separate audio was already attached):
    - `Use video as-is` **[default]**
@@ -96,10 +96,11 @@ Use what you observed in Step 0 to summarize the media and highlight recommended
    - `I already have enhanced audio ready` (`ve combine`)
    - `Sync external mic audio automatically (GCC-PHAT)` (`ve sync`)
    - `Pre-master audio deterministically` (`ve audio <input> --preset clean|studio|speech-enhance`)
-1. **Shape / Aspect Ratio** (`--aspect`):
+1. **Shape / Deliverables** (`--aspect`):
    - `9:16` — Vertical (Shorts, Reels, TikTok) **[default]**
    - `16:9` — Landscape (YouTube 1920x1080)
    - `original` — Keep source aspect ratio
+   - `Both (16:9 full video + 9:16 Shorts)` — Recommended for long recordings (>3 min)
 2. **Resolution** (`--resolution`):
    - `1080` — 1080p Full HD **[default]**
    - `auto` — Match source resolution (up to 4K)
@@ -115,20 +116,21 @@ Use what you observed in Step 0 to summarize the media and highlight recommended
 4. **Graphics & Creative Intent** (replaces `--produce` + `--intent` via agent-authored `--scenes`):
    - **Captions & cuts only** **[default]**
    - **Yes, add title cards & motion graphics** → If chosen, ask: _"What's the video about / what style or key points should the graphics highlight?"_
-5. **Transcription Engine** _(ask via interactive choice)_:
+5. **Transcription Engine & Caption Language** _(ask via interactive choice)_:
    - **Remote with Groq Whisper** (`--groq`) — fast cloud transcription (auto-chunked for >24 MB recordings)
    - **Local transcription** (omit `--groq`, uses `whisper-cli`) — offline, stays on machine
+   - **Non-English language/script check**: If non-English speech is detected or mentioned, ask upfront whether captions should stay in native script, use Romanized transliteration (e.g. Urdu → Roman Urdu), translate to English (`--whisper-translate`), or stay off (`--no-captions`).
 6. **Optional Extras** (offer as a categorized multi-select or brief checklist; defaults are off unless noted):
    - **Captions & Language**: `--caption-theme` (`default`, `founder`, `punch`, `boxed`, `minimal`, `creator`), choreographed captions (`caption-choreography.json`), `--no-captions`, `--whisper-language` / `--whisper-translate`, `--speaker`, `--dictionary`, `--blooper-marker`
    - **Look & Framing**: `--source-fit contain` (dimmed blurred backdrop; disables cut punch-ins/idle zoom, while `--screen-plan` zooms and explicit `zoomRegions` zoom the full canvas post-stage), `--wallpaper <1-17>` (17 bundled studio wallpapers), `--frame-bg <image|video|color>` (custom image, seamlessly looped background video `.mp4`/`.mov`/`.webm`/`.mkv`, or CSS color), `--frame-padding <px>`, `--color-grade` (`talking-head`, `teal-orange`, `filmic-fade`, `cwa`, `punchy`, `mono`, or `.cube` LUT; import packs with `ve luts import` and stack up to 3 LUT `layers` via `ve patch` `setColorGrade`), `relight` (AI subject relighting in `overrides.json`), `zoom-plan` / `--no-zoom`, `--no-jump-cuts`, `--subject-tracking`, `--source-is-edited`
-   - **Audio & SFX**: `--audio-enhance` (`off`, `clean`, `studio`, `speech-enhance`), sound effects (`sfx-plan.json` including tactile UI micro-foley and ascending pitch-ladder synths, only when graphics/editorial planning is on)
+   - **Audio & SFX**: `--audio-enhance` (`off`, `clean`, `studio`, `speech-enhance`), sound effects (`sfx-plan.json` including tactile UI micro-foley and ascending pitch-ladder synths — available even when Graphics = No in agent `--no-llm` mode)
    - **Privacy & Screen**: `--screen-plan`, `--redact` / `--redact-pii` (+ `--redact-style blur|pixelate|solid` and custom `--redact-text`)
    - **Cover, Clip & YouTube**: highlight clip (`--clip-window`, only when graphics/editorial planning is on), `--cover` (+ `--cover-style banner|pill`, `--cover-in-video`), YouTube metadata & chapters, `--watermark`
 7. **Launch Mode**:
    - **Render straight to final video** **[default for chat]**
    - **Preview plan first** (`--plan-only` + summary of planned cuts/captions/scenes or standalone HTML editor before rendering)
 
-_(Batch into compact interactive prompt rounds of up to 3 questions per call, presenting all core steps, all 5 Extras categories via multi-select, and Launch Mode—then ask follow-up sub-prompts only for extras the user selected, matching `produce-wizard.ts`.)_
+_(Batch into compact interactive prompt rounds of up to 3 questions per call, presenting all core steps, all 5 Extras categories via multi-select, and Launch Mode—then ask follow-up sub-prompts only for extras the user selected, including frame background source/padding for `--wallpaper`/`--frame-bg`/`--frame-padding`, `relight` preset, and `off | clean | studio | speech-enhance` for `--audio-enhance`.)_
 
 ### Step 2: Sync / Audio Prep (Only if Separate Audio Provided)
 

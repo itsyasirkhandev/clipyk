@@ -27,25 +27,47 @@ What it does:
 
 ---
 
+## 1.5 Launch Full Coding-CLI Agent Mode (`--agent`)
+
+When running `clipyk` from your own terminal, you can hand the **entire** editorial, custom AI graphics, `--no-llm` render, and post-render audit workflow to your installed coding CLI (`agy`, `claude`, `codex`, or `gemini`) so it uses your active subscription's latest model with zero hardcoded model slugs:
+
+```sh
+ve produce input.mp4 --produce --intent "Explain our new architecture" --agent auto
+# Or target a specific coding CLI:
+ve produce input.mp4 --produce --agent antigravity
+ve produce input.mp4 --produce --agent claude-code
+ve produce input.mp4 --produce --agent codex
+ve produce input.mp4 --produce --agent gemini-cli
+# Stage BRIEF.json + PROMPT.md and print the command without spawning:
+ve produce input.mp4 --produce --agent auto --agent-prompt-only
+```
+
+---
+
 ## 2. Agent-as-the-LLM (`--no-llm` Deterministic Pipeline)
 
 Never pass `--produce`, `--choreograph-captions` (alone), or `--screen-taste` without `--no-llm` when no external LLM key/CLI is configured. Instead, run deterministic CLI steps and supply agent-authored JSON files:
 
-| CLI LLM Feature                   | Agent Replacement (`--no-llm`)                                                                                                                                                                   | Schema / Reference                                  |
-| :-------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------- |
-| **ASR Transcript Repair**         | Run `ve transcribe <input> --groq --json` (or local whisper), fix misspellings/proper nouns in `transcript.json`, pass `--transcript <path>`                                                     | `transcript.json` (`words: [{ text, start, end }]`) |
-| **Cut Review**                    | Inspect `cutCandidates` from `ve transcribe --json`, author `cuts.json` (`keep`/`cut` decisions), pass `--cuts <path>`                                                                           | `CutReviewFileSchema`                               |
-| **Caption Choreography**          | Group kept words into semantic phrases (`hook` \| `body` \| `impact`) and set `emphasisScale` (`1.0`–`1.4`) by `"w<ms>"` (`Math.round(word.start * 1000)`), pass `--caption-choreography <path>` | `ve schema caption-choreography --json`             |
-| **Motion Graphics & Title Cards** | Author `scenes.json` (`Scene[]`) anchored to transcript word indices (`startWord..endWord`), pass `--scenes <path>`                                                                              | `ve schema scenes --json`                           |
-| **Sound Effects (SFX)**           | Inspect available bundled/user sounds, author `sfx-plan.json` (`level` + `placements`), pass `--sfx-plan <path>`                                                                                 | `ve schema sfx-plan --json`                         |
-| **Screen Focus & Redactions**     | Inspect `ve schema screen-plan --json`, author `screen-plan.json` (zooms, spotlights, PII/secret blur regions), pass `--screen-plan <path>`                                                      | `ve schema screen-plan --json`                      |
-| **Logos & Icons (Iconify)**       | Search Iconify via `ve iconify <query> --json` and download SVGs via `ve iconify-fetch <id> -o icon.svg` for `scenes.json`                                                                       | `ve iconify --help`                                 |
-| **Highlight Clipping**            | Pick the strongest word range from `ve transcribe --json` and pass `--clip-window <start:end>` with `--no-llm`                                                                                   | `--clip-window <start:end>`                         |
-| **YouTube Chapters**              | Author `chapters.json`, pass `--chapters <path>`                                                                                                                                                 | `ChaptersFileSchema`                                |
-| **Cover Image & Headline**        | Pass `--cover <path>` (`--cover-style banner \| pill`), then refine headline/frame in seconds with `ve cover <workdir> --text "..." --at <sec>`                                                  | `ve cover --help`                                   |
-| **Size-Capped Shrink / GIF** | Run `ve shrink <input> --target <preset\|size> [--gif] [--dry-run] [--json]` (or pass `--shrink <preset\|size>` to `ve produce`) to fit Discord, WhatsApp, email, or custom byte caps | `ve schema shrink --json` |
-| **YouTube Metadata Pack**         | Write `<out>.youtube.md` (titles, description, timestamps, hashtags, tags) directly from the repaired transcript & chapters                                                                      | Markdown file                                       |
-| **3D `.cube` LUT Packs & Stacking** | Import `.zip`/folder/`.cube` packs via `ve luts import <source> --pack <name>`, query auto-tagged `Rec.709`/`LOG`/`Utility` LUTs via `ve luts list --json`, and stack up to 3 LUT `layers` via `ve patch` `setColorGrade` | `ve luts --help` / `ve schema patch --json` |
+| CLI LLM Feature                     | Agent Replacement (`--no-llm`)                                                                                                                                                                                  | Schema / Reference                                             |
+| :---------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------- |
+| **ASR Transcript Repair**           | Run `ve transcribe <input> --groq --json` (or local whisper), fix misspellings/proper nouns in `transcript.json`, pass `--transcript <path>`                                                                    | `transcript.json` (`words: [{ text, start, end }]`)            |
+| **Cut Review**                      | Inspect `cutCandidates` from `ve transcribe --json`, author `cuts.json` (`keep`/`cut` decisions), pass `--cuts <path>`                                                                                          | `CutReviewFileSchema`                                          |
+| **Caption Choreography**            | Group kept words into semantic phrases (`hook` \| `body` \| `impact`) and set `emphasisScale` (`1.0`–`1.4`) by `"w<ms>"` (`Math.round(word.start * 1000)`), pass `--caption-choreography <path>`                | `ve schema caption-choreography --json`                        |
+| **Motion Graphics & Title Cards**   | Author `scenes.json` (`Scene[]`) anchored to transcript word indices (`startWord..endWord`), pass `--scenes <path>`                                                                                             | `ve schema scenes --json`                                      |
+| **Sound Effects (SFX)**             | Inspect available bundled/user sounds, author `sfx-plan.json` (`level` + `placements`), pass `--sfx-plan <path>`                                                                                                | `ve schema sfx-plan --json`                                    |
+| **Screen Focus & Redactions**       | Inspect `ve schema screen-plan --json`, author `screen-plan.json` (zooms, spotlights, PII/secret blur regions), pass `--screen-plan <path>`                                                                     | `ve schema screen-plan --json`                                 |
+| **Logos & Icons (Iconify)**         | Search Iconify via `ve iconify <query> --json` and download SVGs via `ve iconify-fetch <id> -o icon.svg` for `scenes.json`                                                                                      | `ve iconify --help`                                            |
+| **Highlight Clipping**              | Pick the strongest word range from `ve transcribe --json` and pass `--clip-window <start:end>` with `--no-llm`                                                                                                  | `--clip-window <start:end>`                                    |
+| **YouTube Chapters**                | Author `chapters.json`, pass `--chapters <path>`                                                                                                                                                                | `ChaptersFileSchema`                                           |
+| **Cover Image & Headline**          | Pass `--cover <path>` (`--cover-style banner \| pill`), then refine headline/frame in seconds with `ve cover <workdir> --text "..." --at <sec>`                                                                 | `ve cover --help`                                              |
+| **YouTube Metadata Pack**           | Write `<out>.youtube.md` (titles, description, timestamps, hashtags, tags) directly from the repaired transcript & chapters                                                                                     | Markdown file                                                  |
+| **Size-Capped Shrink / GIF**        | Run `ve shrink <input> --target <preset\|size> [--gif] [--dry-run] [--json]` (or pass `--shrink <preset\|size>` to `ve produce`) to fit Discord, WhatsApp, email, or custom byte caps                           | `ve schema shrink --json`                                      |
+| **Targeted Schema Lookup**          | Query one component or search fields compactly (`ve schema MetricChart`, `ve schema --find spring`, `ve schema custom-graphics`) instead of dumping full JSON schemas                                           | `ve schema <name> --find <term>`                               |
+| **Atomic Workdir Patches**          | Batch `addScene`/`updateScene`/`removeScene`/`setTheme`/`setColorGrade`/`addSfx`/`addScreenFocus` atomically via `ve patch <workdir> --actions patch.json --json` with semantic warnings                        | `ve schema patch --json`                                       |
+| **3D `.cube` LUT Packs & Stacking** | Import `.zip`/folder/`.cube` packs via `ve luts import <source> --pack <name>`, query auto-tagged `Rec.709`/`LOG`/`Utility` LUTs via `ve luts list --json`, and stack up to 3 LUT `layers` with `setColorGrade` | `ve luts --help`                                               |
+| **Reactive Signals & Tracking**     | Sample `mediaLuminance` + `audioGain` + adaptive scrims (`ve signals <video>`) and track 2D points/rigid motion (`ve track <video> --point x,y`)                                                                | `ve signals` / `ve track`                                      |
+| **Portable Project Bundles**        | Pack a pruned, SHA-256-verified `.clipyk` archive (`ve pack <workdir>`) for sharing or moving between sandboxes, and restore via `ve unpack <bundle.clipyk>`                                                    | `ve pack` / `ve unpack`                                        |
+| **Layer-Solo Visual QA**            | Isolate named `.motion` elements (`id=<name>`) on a transparent checkerboard (`ve motion still                                                                                                                  | sheet <file> --solo <id> --checkerboard`) for 2-pass visual QA | `ve motion still | sheet --solo` |
 
 ### Always pass these non-interactive flags on `produce`
 
@@ -66,17 +88,19 @@ When a user uploads a video directly to the AI agent instead of running the term
 
 ### Step 1: Full Interactive CLI-Parity Intake (Show All Options)
 
-Use what you observed in Step 0 to summarize the media and highlight recommended defaults—**without hiding or skipping CLI wizard options**. Always use your **interactive user input tool** (`ask_question` when available) so the user sees and can select from every CLI wizard step and category (batched cleanly into up to 3 questions per call, using multi-select for optional extras), mirroring the exact interactive CLI experience (`produce-wizard.ts` / `produce-wizard-options.ts` / `produce-wizard-state.ts`, omitting only `--llm` since the agent is the LLM, and gating `graphicsClip`, `sfx`, and `screenTaste` on Graphics = Yes):
+Use what you observed in Step 0 to summarize the media and highlight recommended defaults—**without hiding or skipping CLI wizard options**. Always use your **interactive user input tool** (`ask_question` when available) so the user sees and can select from every CLI wizard step and category (batched cleanly into up to 3 questions per call, using multi-select for optional extras), mirroring the exact interactive CLI experience (`produce-wizard.ts` / `produce-wizard-options.ts` / `produce-wizard-state.ts`, omitting only `--llm` and `--agent` since the agent is the LLM; in `--no-llm` mode, `--screen-plan` and `--sfx-plan` stay available even when Graphics = No):
 
 0. **Audio Workflow** (when the video has an audio stream and no separate audio was already attached):
    - `Use video as-is` **[default]**
    - `Separate audio → enhance externally → recombine` (`ve separate` / `ve combine`)
    - `I already have enhanced audio ready` (`ve combine`)
    - `Sync external mic audio automatically (GCC-PHAT)` (`ve sync`)
-1. **Shape / Aspect Ratio** (`--aspect`):
+   - `Pre-master audio deterministically` (`ve audio <input> --preset clean|studio|speech-enhance`)
+1. **Shape / Deliverables** (`--aspect`):
    - `9:16` — Vertical (Shorts, Reels, TikTok) **[default]**
    - `16:9` — Landscape (YouTube 1920x1080)
    - `original` — Keep source aspect ratio
+   - `Both (16:9 full video + 9:16 Shorts)` — Recommended for long recordings (>3 min)
 2. **Resolution** (`--resolution`):
    - `1080` — 1080p Full HD **[default]**
    - `auto` — Match source resolution (up to 4K)
@@ -92,20 +116,21 @@ Use what you observed in Step 0 to summarize the media and highlight recommended
 4. **Graphics & Creative Intent** (replaces `--produce` + `--intent` via agent-authored `--scenes`):
    - **Captions & cuts only** **[default]**
    - **Yes, add title cards & motion graphics** → If chosen, ask: _"What's the video about / what style or key points should the graphics highlight?"_
-5. **Transcription Engine** _(ask via interactive choice)_:
+5. **Transcription Engine & Caption Language** _(ask via interactive choice)_:
    - **Remote with Groq Whisper** (`--groq`) — fast cloud transcription (auto-chunked for >24 MB recordings)
    - **Local transcription** (omit `--groq`, uses `whisper-cli`) — offline, stays on machine
+   - **Non-English language/script check**: If non-English speech is detected or mentioned, ask upfront whether captions should stay in native script, use Romanized transliteration (e.g. Urdu → Roman Urdu), translate to English (`--whisper-translate`), or stay off (`--no-captions`).
 6. **Optional Extras** (offer as a categorized multi-select or brief checklist; defaults are off unless noted):
    - **Captions & Language**: `--caption-theme` (`default`, `founder`, `punch`, `boxed`, `minimal`, `creator`), choreographed captions (`caption-choreography.json`), `--no-captions`, `--whisper-language` / `--whisper-translate`, `--speaker`, `--dictionary`, `--blooper-marker`
-   - **Look & Framing**: `--source-fit contain`, `--color-grade` (`talking-head`, `teal-orange`, `filmic-fade`, `cwa`, `punchy`, `mono`, or `.cube` LUT; import packs with `ve luts import` and stack up to 3 LUT `layers` via `ve patch` `setColorGrade`), `--no-jump-cuts`, `--no-zoom`, `--subject-tracking`, `--source-is-edited`
-   - **Audio & SFX**: `--audio-enhance` (`off`, `clean`, `studio`), sound effects (`sfx-plan.json`, only when graphics/editorial planning is on)
+   - **Look & Framing**: `--source-fit contain` (dimmed blurred backdrop; disables cut punch-ins/idle zoom, while `--screen-plan` zooms and explicit `zoomRegions` zoom the full canvas post-stage), `--wallpaper <1-17>` (17 bundled studio wallpapers), `--frame-bg <image|video|color>` (custom image, seamlessly looped background video `.mp4`/`.mov`/`.webm`/`.mkv`, or CSS color), `--frame-padding <px>`, `--color-grade` (`talking-head`, `teal-orange`, `filmic-fade`, `cwa`, `punchy`, `mono`, or `.cube` LUT; import packs with `ve luts import` and stack up to 3 LUT `layers` via `ve patch` `setColorGrade`), `relight` (AI subject relighting in `overrides.json`), `zoom-plan` / `--no-zoom`, `--no-jump-cuts`, `--subject-tracking`, `--source-is-edited`
+   - **Audio & SFX**: `--audio-enhance` (`off`, `clean`, `studio`, `speech-enhance`), sound effects (`sfx-plan.json` including tactile UI micro-foley and ascending pitch-ladder synths — available even when Graphics = No in agent `--no-llm` mode)
    - **Privacy & Screen**: `--screen-plan`, `--redact` / `--redact-pii` (+ `--redact-style blur|pixelate|solid` and custom `--redact-text`)
    - **Cover, Clip & YouTube**: highlight clip (`--clip-window`, only when graphics/editorial planning is on), `--cover` (+ `--cover-style banner|pill`, `--cover-in-video`), YouTube metadata & chapters, `--watermark`
 7. **Launch Mode**:
    - **Render straight to final video** **[default for chat]**
    - **Preview plan first** (`--plan-only` + summary of planned cuts/captions/scenes or standalone HTML editor before rendering)
 
-_(Batch into compact interactive prompt rounds of up to 3 questions per call, presenting all core steps, all 5 Extras categories via multi-select, and Launch Mode—then ask follow-up sub-prompts only for extras the user selected, matching `produce-wizard.ts`.)_
+_(Batch into compact interactive prompt rounds of up to 3 questions per call, presenting all core steps, all 5 Extras categories via multi-select, and Launch Mode—then ask follow-up sub-prompts only for extras the user selected, including frame background source/padding for `--wallpaper`/`--frame-bg`/`--frame-padding`, `relight` preset, and `off | clean | studio | speech-enhance` for `--audio-enhance`.)_
 
 ### Step 2: Sync / Audio Prep (Only if Separate Audio Provided)
 
@@ -206,7 +231,7 @@ clipyk-studio/
 ### Two-Tier Loading Across New Chats
 
 1. **Tier 1 — Fast Boot (every chat, <2 MB):**
-   Pull/read `taste.md`, `catalog.json`, and run `ve memory context --topic "<intent>" --json`. Inspect the top 1–3 matching `style-sheet.jpg` contact sheets and matching `graphics/<id>/source/` files so you immediately adopt the creator's visual taste and reuse or fork prior graphics.
+   Pull/read `taste.md`, `catalog.json`, and run `ve memory context --topic "<intent>" --json` (pass `--from <dir>` to incrementally scan any local folder of previous videos and thumbnails in place). Inspect the top 1–3 matching `style-sheet.jpg` contact sheets, past thumbnails, and matching `graphics/<id>/source/` files so you immediately adopt the creator's visual taste, reuse/crop prior assets via `ve memory grab` / `ve memory crop`, and fork prior graphics.
 2. **Tier 2 — On-Demand Deep Inspection:**
    When the creator asks to match the exact motion pacing or transitions of a specific past video, inspect that video's `proxy.mp4` (instead of downloading a multi-GB `final.mp4` master).
 3. **End-of-Session Archive & Taste Refresh:**
