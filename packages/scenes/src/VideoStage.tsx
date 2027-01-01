@@ -445,6 +445,24 @@ const FramedStageChrome: React.FC<{
         overflow: "hidden",
       }}
     >
+      {frameStyle.background.type === "video" ? (
+        <video
+          src={frameImage(frameStyle.background.file)}
+          autoPlay
+          loop
+          muted
+          playsInline
+          aria-hidden
+          style={{
+            position: "absolute",
+            inset: 0,
+            width: "100%",
+            height: "100%",
+            objectFit: "cover",
+            pointerEvents: "none",
+          }}
+        />
+      ) : null}
       <div
         style={{
           position: "absolute",

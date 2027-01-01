@@ -50,8 +50,10 @@ export interface FrameAssetRequest {
 }
 
 export interface FrameAssetPlan {
-  /** Relative to the render's public dir. */
+  /** Relative to the render's public dir (or absolute path for external video). */
   background: string;
+  /** True when `background` is a looping video file rather than a baked PNG. */
+  backgroundIsVideo?: boolean;
   /** Content-box sized; only when the corners are actually rounded. */
   mask?: string;
   /** Full-frame, already offset AND blurred. */
@@ -357,11 +359,14 @@ export function buildFrameAssetPlan(req: FrameAssetRequest, publicDir: string): 
   const dir = join(publicDir, FRAME_ASSET_DIR);
   const rel = (name: string) => `${FRAME_ASSET_DIR}/${name}`;
   const abs = (name: string) => join(dir, name);
-  const commands: Array<{ out: string; args: string[] }> = [
-    buildBackgroundCommand(req, publicDir, abs("background.png")),
-  ];
+  const bg = style.background;
+  const commands: Array<{ out: string; args: string[] }> =
+    bg.type === "video" ? [] : [buildBackgroundCommand(req, publicDir, abs("background.png"))];
 
-  const plan: FrameAssetPlan = { background: rel("background.png"), commands };
+  const plan: FrameAssetPlan =
+    bg.type === "video"
+      ? { background: bg.file, backgroundIsVideo: true, commands }
+      : { background: rel("background.png"), commands };
   if (g.radius > 0) {
     commands.push(buildMaskCommand(g, abs("mask.png")));
     plan.mask = rel("mask.png");

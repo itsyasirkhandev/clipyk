@@ -278,7 +278,7 @@ export const BackgroundFrameSection: React.FC<{ edits: ReturnType<typeof useEdit
   // Remove is the way back to a plain full-bleed video.
   const selectBackground = (kind: BackgroundKind): void => {
     setSelectedTab(kind);
-    if (kind === "image") {
+    if (kind === "image" || kind === "video") {
       if (!active) {
         edits.setFrameStyle(defaultFrameStyle());
       }
@@ -302,8 +302,12 @@ export const BackgroundFrameSection: React.FC<{ edits: ReturnType<typeof useEdit
         console.warn(`clipyk: background upload failed (${res.status})`);
         return;
       }
-      const { file: stored } = (await res.json()) as { file: string };
-      write({ background: { type: "image", file: stored } });
+      const { file: stored, kind } = (await res.json()) as {
+        file: string;
+        kind?: "image" | "video";
+      };
+      const bgType = kind === "video" || file.type.startsWith("video/") ? "video" : "image";
+      write({ background: { type: bgType, file: stored } });
     })();
   };
   const TABS: ReadonlyArray<readonly [BackgroundKind, string]> = [
@@ -311,6 +315,7 @@ export const BackgroundFrameSection: React.FC<{ edits: ReturnType<typeof useEdit
     ["color", "Color"],
     ["gradient", "Gradient"],
     ["image", "Image"],
+    ["video", "Video"],
   ];
   const colorRow = (
     title: string,
@@ -482,6 +487,18 @@ export const BackgroundFrameSection: React.FC<{ edits: ReturnType<typeof useEdit
               data-testid="frame-image-input"
               type="file"
               accept="image/jpeg,image/png,image/webp,image/gif"
+              style={{ display: "none" }}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (file) uploadBackground(file);
+              }}
+            />
+            <input
+              id="frame-video-input"
+              data-testid="frame-video-input"
+              type="file"
+              accept="video/mp4,video/webm,video/quicktime"
               style={{ display: "none" }}
               onChange={(e) => {
                 const file = e.target.files?.[0];

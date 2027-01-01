@@ -58,6 +58,8 @@ export interface FrameGraphSpec {
   };
   /** Absolute paths, in the order `frameInputs` must carry them. */
   background: string;
+  /** True when `background` is a looping video stream instead of a static PNG. */
+  backgroundIsVideo?: boolean;
   mask?: string;
   shadow?: string;
   border?: string;
@@ -208,6 +210,8 @@ function appendStageVideoSource(
 
 function buildFrameGraph(spec: {
   frame: FrameGraphSpec;
+  width: number;
+  height: number;
   cropVf?: string;
   assPath: string | null;
   assFontsDir?: string | null;
@@ -223,7 +227,13 @@ function buildFrameGraph(spec: {
     spec.frame,
   );
 
-  parts.push(`[${idxBackground}:v]format=rgba[bgbase]`);
+  if (spec.frame.backgroundIsVideo) {
+    parts.push(
+      `[${idxBackground}:v]scale=${spec.width}:${spec.height}:force_original_aspect_ratio=increase:flags=lanczos,crop=${spec.width}:${spec.height},setsar=1,format=rgba[bgbase]`,
+    );
+  } else {
+    parts.push(`[${idxBackground}:v]format=rgba[bgbase]`);
+  }
   const bgFull = appendFrameOverlayStep(parts, "[bgbase]", idxShadow, "overlay=0:0", "[bged]");
   parts.push(`${bgFull}split=2[bgbox][bgunder]`);
   parts.push(`[bgbox]format=rgba,crop=${box}:${g.content.x}:${g.content.y}[bginner]`);
@@ -246,10 +256,11 @@ function buildFrameGraph(spec: {
     const fitted = `${box}:force_original_aspect_ratio=decrease:flags=lanczos`;
     parts.push(`${spec.videoOutLabel}${prep}scale=${fitted},setsar=1,format=rgba[vpic]`);
   }
-  parts.push(`[bginner][vpic]overlay=(W-w)/2:(H-h)/2[vbox]`);
+  const shortestFlag = spec.frame.backgroundIsVideo ? ":shortest=1" : "";
+  parts.push(`[bginner][vpic]overlay=(W-w)/2:(H-h)/2${shortestFlag}[vbox]`);
 
   const boxed = appendFrameOverlayStep(parts, "[vbox]", idxMask, "alphamerge", "[boxed]");
-  parts.push(`[bgunder]${boxed}overlay=${g.content.x}:${g.content.y}[comp]`);
+  parts.push(`[bgunder]${boxed}overlay=${g.content.x}:${g.content.y}${shortestFlag}[comp]`);
   const composed = appendFrameOverlayStep(parts, "[comp]", idxBorder, "overlay=0:0", "[bordered]");
 
   if (spec.hasPostSteps) {
@@ -326,6 +337,8 @@ function finalizeSimpleFramedGraph(
 ): VideoGraphResult {
   const graph = buildFrameGraph({
     frame: params.frame,
+    width: params.width,
+    height: params.height,
     cropVf: params.cropVf,
     assPath: params.assPath ?? null,
     assFontsDir: params.assFontsDir,
@@ -384,6 +397,8 @@ function finalizeFramedFilterGraph(
   }
   const graph = buildFrameGraph({
     frame: params.frame,
+    width: params.width,
+    height: params.height,
     cropVf: params.cropVf,
     assPath: null,
     videoOutLabel,

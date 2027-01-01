@@ -86,6 +86,8 @@ Present **all 5 agent-applicable Extras categories** from `produce-wizard-option
    - Cut flubbed takes on a spoken word (`--blooper-marker`)
 2. **Look & Framing**:
    - Show the whole frame instead of cropping (`--source-fit contain` — pre-recommended for landscape sources targeting `9:16`; renders over a dimmed blurred backdrop and disables cut punch-ins/idle zoom, while both `--screen-plan` zooms and explicit `zoomRegions` zoom the full output canvas with the backdrop while keeping overlays and captions crisp on top)
+   - Frame over a bundled studio wallpaper (`--wallpaper 1..17`), custom image/color, or seamlessly looped background video (`--frame-bg <image|video|color>`, optional `--frame-padding <px>`); `--screen-plan` zooms and `zoomRegions` zoom the full canvas with the background
+   - Subject relighting (`relight` in `overrides.json`) and tactile UI micro-foley / pitch-ladder SFX (`--sfx-plan`), plus camera `zoom-plan` / `--no-zoom`
    - Apply a color grade preset, `.cube` LUT pack, or stacked LUTs (`--color-grade`: `talking-head`, `teal-orange`, `filmic-fade`, `cwa`, `punchy`, `mono`, or `.cube` LUT from `~/.clipyk/luts`; import packs via `ve luts import` and stack up to 3 LUT layers via `ve patch` `setColorGrade`)
    - No punch-in zooms at cuts (`--no-jump-cuts` — pre-recommended for landscape sources)
    - Static camera / disable all auto zoom & idle push (`--no-zoom`)
@@ -150,7 +152,7 @@ Mirror `produce-wizard.ts`'s follow-up prompts for any selected extra that needs
    ```sh
    ve produce <input>      --no-llm      --no-open-editor      --aspect <aspect>      --resolution <resolution>      --cleanup <cleanup>      -o <out.mp4>
    ```
-   *(Pass only the flags and agent-authored JSON files chosen for this run: `--transcript`, `--cuts`, `--caption-choreography`, `--scenes`, `--sfx-plan`, `--screen-plan`, `--chapters`, `--clip-window`, `--caption-theme`, `--no-captions`, `--audio-enhance`, `--color-grade`, `--source-fit`, `--no-jump-cuts`, `--no-zoom`, `--subject-tracking`, `--source-is-edited`, `--redact`, `--redact-pii`, `--redact-style`, `--redact-text`, `--cover`, `--cover-style`, `--cover-in-video`, `--shrink`, `--watermark`, `--speaker`, `--dictionary`, `--blooper-marker`.)*
+   *(Pass only the flags and agent-authored JSON files chosen for this run: `--transcript`, `--cuts`, `--caption-choreography`, `--scenes`, `--sfx-plan`, `--screen-plan`, `--chapters`, `--clip-window`, `--caption-theme`, `--no-captions`, `--audio-enhance`, `--color-grade`, `--source-fit`, `--wallpaper`, `--frame-bg`, `--frame-padding`, `--no-jump-cuts`, `--no-zoom`, `--subject-tracking`, `--source-is-edited`, `--redact`, `--redact-pii`, `--redact-style`, `--redact-text`, `--cover`, `--cover-style`, `--cover-in-video`, `--shrink`, `--watermark`, `--speaker`, `--dictionary`, `--blooper-marker`.)*
 
 ## Step 3: Mandatory Post-Render Full-Timeline Audit (Before Delivering)
 

@@ -63,7 +63,7 @@ export const resolveEditorAssetUrl = (path: string): string =>
     : path;
 
 export const previewBackground = (bg: Background): Background =>
-  bg.type === "image"
+  bg.type === "image" || bg.type === "video"
     ? { ...bg, file: resolveEditorAssetUrl(`/media/${bg.file}`) }
     : bg.type === "wallpaper"
       ? { ...bg, file: resolveEditorAssetUrl(`/${bg.file}`) }

@@ -154,7 +154,7 @@ export const gradientPreviewCss = (start: string, end: string, dir: GradientDire
  */
 
 export function backgroundTabFor(type: Background["type"]): BackgroundKind {
-  if (type === "image" || type === "color" || type === "gradient") return type;
+  if (type === "image" || type === "video" || type === "color" || type === "gradient") return type;
   return "wallpaper";
 }
 

@@ -1511,6 +1511,26 @@ clipyk produce raw.mp4 --produce --review</code></pre>
               </p>
             </div>
             <div class="feature-item">
+              <h3>17 studio wallpapers, framed layouts &amp; looped background videos</h3>
+              <p>
+                Frame talking heads or screen recordings over 17 bundled wallpapers
+                (<code>--wallpaper 1..17</code>), gradients, images, or seamlessly looping
+                background videos (<code>--frame-bg loop.mp4</code>, <code>--frame-padding</code>,
+                or the editor's <strong>Video</strong> tab). Both <code>--screen-plan</code> zooms
+                and <code>zoomRegions</code> scale the full canvas with the background while
+                keeping overlays and captions crisp.
+              </p>
+            </div>
+            <div class="feature-item">
+              <h3>Speech-enhance mastering, tactile UI SFX &amp; AI relighting</h3>
+              <p>
+                Master voice tracks with <code>--audio-enhance speech-enhance</code> (two-stage
+                denoise, gate, EQ, de-ess, compression, and EBU R128 loudness), add tactile UI
+                micro-foley and pitch-ladder SFX, and apply subject relighting
+                (<code>relight</code>) or smooth camera <code>zoom-plan</code> pacing.
+              </p>
+            </div>
+            <div class="feature-item">
               <h3>Live color grading and .cube LUTs</h3>
               <p>
                 Pick a parametric preset (<code>talking-head</code>, <code>teal-orange</code>,
@@ -2202,6 +2222,27 @@ clipyk analyze input.mp4 --format premiere-project</code></pre>
                   <td>
                     <em>cover</em> crops to fill; <em>contain</em> shows the full frame inset (ideal
                     for screen recordings).
+                  </td>
+                </tr>
+                <tr>
+                  <td>--wallpaper &lt;1-17&gt;</td>
+                  <td>
+                    Frame the video over one of the 17 bundled studio wallpapers (pair with
+                    <code>--frame-padding &lt;px&gt;</code>).
+                  </td>
+                </tr>
+                <tr>
+                  <td>--frame-bg &lt;source&gt;</td>
+                  <td>
+                    Frame over a custom image (<code>.png/.jpg/.webp/.svg</code>), looped
+                    background video (<code>.mp4/.mov/.webm/.mkv</code>), or CSS color.
+                  </td>
+                </tr>
+                <tr>
+                  <td>--audio-enhance &lt;preset&gt;</td>
+                  <td>
+                    <em>off</em> | <em>clean</em> | <em>studio</em> | <em>speech-enhance</em>
+                    (broadcast two-stage denoise + gate + EQ + de-ess + compression).
                   </td>
                 </tr>
                 <tr>

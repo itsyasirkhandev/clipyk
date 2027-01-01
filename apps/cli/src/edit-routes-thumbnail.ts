@@ -230,28 +230,45 @@ async function handleFrameBackground(
   );
   if (input === null) return;
   const { workdir, body } = input;
-  const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=\s]+)$/.exec(body.data);
+  const m =
+    /^data:(image\/(?:jpeg|png|webp)|video\/(?:mp4|webm|quicktime));base64,([A-Za-z0-9+/=\s]+)$/.exec(
+      body.data,
+    );
   if (m === null) {
-    send(400, { error: "expected a base64 data URL of image/jpeg, image/png or image/webp" });
-    return;
-  }
-  const bytes = Buffer.from(m[2]!.replace(/\s+/g, ""), "base64");
-  if (bytes.length === 0) {
-    send(400, { error: "background image decoded to zero bytes" });
-    return;
-  }
-  if (bytes.length > FRAME_BACKGROUND_MAX_BYTES) {
     send(400, {
-      error: `background image too large (${(bytes.length / (1024 * 1024)).toFixed(1)}MB) — the cap is ${FRAME_BACKGROUND_MAX_BYTES / (1024 * 1024)}MB`,
+      error:
+        "expected a base64 data URL of image/jpeg, image/png, image/webp, video/mp4, video/webm or video/quicktime",
     });
     return;
   }
-  const ext = FRAME_BG_EXT[m[1]!] ?? "webp";
+  const mime = m[1]!;
+  const isVideo = mime.startsWith("video/");
+  const bytes = Buffer.from(m[2]!.replace(/\s+/g, ""), "base64");
+  if (bytes.length === 0) {
+    send(400, { error: "background media decoded to zero bytes" });
+    return;
+  }
+  const maxBytes = isVideo ? 50 * 1024 * 1024 : FRAME_BACKGROUND_MAX_BYTES;
+  if (bytes.length > maxBytes) {
+    send(400, {
+      error: `background ${isVideo ? "video" : "image"} too large (${(bytes.length / (1024 * 1024)).toFixed(1)}MB) — the cap is ${maxBytes / (1024 * 1024)}MB`,
+    });
+    return;
+  }
+  const videoExtMap: Record<string, string> = {
+    "video/mp4": "mp4",
+    "video/webm": "webm",
+    "video/quicktime": "mov",
+  };
+  const ext = isVideo ? (videoExtMap[mime] ?? "mp4") : (FRAME_BG_EXT[mime] ?? "webp");
   const stem = sanitizeBackgroundStem(body.name);
   const dest = join(workdir, SIDE_IMAGE_SUBDIR, `background-${stem}.${ext}`);
   await mkdir(dirname(dest), { recursive: true });
   await atomicWriteBytes(dest, bytes);
-  send(200, { file: `${SIDE_IMAGE_SUBDIR}/background-${stem}.${ext}` });
+  send(200, {
+    file: `${SIDE_IMAGE_SUBDIR}/background-${stem}.${ext}`,
+    kind: isVideo ? "video" : "image",
+  });
 }
 
 async function runThumbnailGenerate(
