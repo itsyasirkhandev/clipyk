@@ -20,6 +20,7 @@ import {
   type FfmpegOverlaySpec,
   type FfmpegSfxSpec,
   type FfmpegWatermarkSpec,
+  type PostStageMediaParams,
 } from "./ffmpeg-filtergraph-post";
 import { appendRedactionFilters } from "./ffmpeg-redactions";
 import {
@@ -62,22 +63,9 @@ export interface FrameGraphSpec {
   border?: string;
 }
 
-interface SharedFinalizeParams {
-  width: number;
-  height: number;
-  fps?: number;
+interface SharedFinalizeParams extends PostStageMediaParams {
   cropVf?: string;
-  assPath?: string | null;
-  assFontsDir?: string | null;
   stageLayout?: FfmpegStageLayoutSpec;
-  sceneGraphics?: readonly FfmpegSceneGraphicSpec[];
-  behindSpeakerMatte?: { mattePath: string; windows: readonly [number, number][] } | null;
-  overlays?: readonly FfmpegOverlaySpec[];
-  watermark?: FfmpegWatermarkSpec;
-  coverInVideo?: FfmpegCoverSpec;
-  screenFocus?: readonly ResolvedScreenFocus[];
-  zoomRegions?: readonly ZoomRegion[];
-  edlZoom?: EdlZoomParams;
 }
 
 interface VideoGraphResult {

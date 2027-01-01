@@ -440,10 +440,7 @@ function appendBehindSpeakerStage(opts: {
   return { curLabel: "[v_bmerged]", nextIdx, inputs };
 }
 
-export function appendPostStagePipeline(params: {
-  filterParts: string[];
-  stageOutLabel: string;
-  firstInputIndex: number;
+export interface PostStageMediaParams {
   width: number;
   height: number;
   fps?: number;
@@ -457,7 +454,15 @@ export function appendPostStagePipeline(params: {
   screenFocus?: readonly ResolvedScreenFocus[];
   zoomRegions?: readonly ZoomRegion[];
   edlZoom?: EdlZoomParams;
-}): {
+}
+
+export function appendPostStagePipeline(
+  params: PostStageMediaParams & {
+    filterParts: string[];
+    stageOutLabel: string;
+    firstInputIndex: number;
+  },
+): {
   videoOutLabel: string;
   sceneGraphicInputs: Array<{ filePath: string; loop: boolean }>;
   overlayInputs: Array<{ filePath: string; isGif: boolean }>;
