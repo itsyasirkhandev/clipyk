@@ -465,124 +465,125 @@ const imageDropzoneStyle = (dragging: boolean): React.CSSProperties => ({
   background: dragging ? "rgba(91, 140, 255, 0.12)" : "rgba(91, 140, 255, 0.04)",
 });
 
-const BackgroundMediaDropzone: React.FC<{
-  ariaLabel: string;
-  testId: string;
-  inputId: string;
-  title: string;
-  subtitle: string;
-  dragging: boolean;
-  setDragging: (v: boolean) => void;
-  uploadBackground: (file: File) => void;
-}> = ({ ariaLabel, testId, inputId, title, subtitle, dragging, setDragging, uploadBackground }) => (
-  <button
-    type="button"
-    aria-label={ariaLabel}
-    data-testid={testId}
-    onDragOver={(e) => {
-      e.preventDefault();
-      setDragging(true);
-    }}
-    onDragLeave={() => setDragging(false)}
-    onDrop={(e) => {
-      e.preventDefault();
-      setDragging(false);
-      const file = e.dataTransfer.files?.[0];
-      if (file) uploadBackground(file);
-    }}
-    onClick={() => document.getElementById(inputId)?.click()}
-    style={imageDropzoneStyle(dragging)}
-  >
-    <div
-      style={{
-        width: 44,
-        height: 44,
-        borderRadius: "50%",
-        background: "rgba(91, 140, 255, 0.15)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-      }}
-    >
-      <svg
-        width="24"
-        height="24"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="var(--accent-select)"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path
-          vectorEffect="non-scaling-stroke"
-          d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"
-        />
-        <path vectorEffect="non-scaling-stroke" d="M12 12v9" />
-        <path vectorEffect="non-scaling-stroke" d="m16 16-4-4-4 4" />
-      </svg>
-    </div>
-    <span style={{ fontSize: 13, fontWeight: 600, color: "var(--text-primary)" }}>{title}</span>
-    <span style={{ fontSize: 11, color: "var(--text-muted)" }}>{subtitle}</span>
-  </button>
-);
+const MEDIA_TAB_META = {
+  image: {
+    ariaLabel: "Upload background image",
+    testId: "frame-image-dropzone",
+    inputId: "frame-image-input",
+    accept: "image/jpeg,image/png,image/webp,image/gif",
+    title: "Upload Image",
+    subtitle: "PNG, JPG, GIF up to 10MB",
+  },
+  video: {
+    ariaLabel: "Upload looped background video",
+    testId: "frame-video-dropzone",
+    inputId: "frame-video-input",
+    accept: "video/mp4,video/webm,video/quicktime",
+    title: "Upload Looped Video",
+    subtitle: "MP4, WebM, MOV up to 50MB (loops automatically)",
+  },
+} as const;
 
-const BackgroundImageTab: React.FC<
-  Pick<BackgroundTabProps, "bg" | "dragging" | "setDragging" | "uploadBackground">
-> = ({ bg, dragging, setDragging, uploadBackground }) => (
-  <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-    {bg.type === "image" && bg.file ? <BackgroundImagePreview file={bg.file} /> : null}
-    <BackgroundMediaDropzone
-      ariaLabel="Upload background image"
-      testId="frame-image-dropzone"
-      inputId="frame-image-input"
-      title="Upload Image"
-      subtitle="PNG, JPG, GIF up to 10MB"
-      dragging={dragging}
-      setDragging={setDragging}
-      uploadBackground={uploadBackground}
-    />
-  </div>
-);
-
-const BackgroundVideoTab: React.FC<
-  Pick<BackgroundTabProps, "bg" | "dragging" | "setDragging" | "uploadBackground">
-> = ({ bg, dragging, setDragging, uploadBackground }) => (
-  <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-    {bg.type === "video" && bg.file ? (
-      <div
-        data-testid="frame-video-preview"
-        style={{
-          position: "relative",
-          borderRadius: 10,
-          overflow: "hidden",
-          border: "1px solid var(--border-default)",
-          aspectRatio: "16 / 9",
-          background: "#0B0B0E",
+const BackgroundMediaTab: React.FC<
+  Pick<BackgroundTabProps, "bg" | "dragging" | "setDragging" | "uploadBackground"> & {
+    kind: "image" | "video";
+  }
+> = ({ bg, dragging, setDragging, uploadBackground, kind }) => {
+  const meta = MEDIA_TAB_META[kind];
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      <input
+        id={meta.inputId}
+        data-testid={meta.inputId}
+        type="file"
+        accept={meta.accept}
+        style={{ display: "none" }}
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (file) uploadBackground(file);
         }}
+      />
+      {kind === "image" && bg.type === "image" && bg.file ? (
+        <BackgroundImagePreview file={bg.file} />
+      ) : null}
+      {kind === "video" && bg.type === "video" && bg.file ? (
+        <div
+          data-testid="frame-video-preview"
+          style={{
+            position: "relative",
+            borderRadius: 10,
+            overflow: "hidden",
+            border: "1px solid var(--border-default)",
+            aspectRatio: "16 / 9",
+            background: "#0B0B0E",
+          }}
+        >
+          <video
+            src={resolveEditorAssetUrl(`/media/${bg.file}`)}
+            autoPlay
+            loop
+            muted
+            playsInline
+            style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+          />
+        </div>
+      ) : null}
+      <button
+        type="button"
+        aria-label={meta.ariaLabel}
+        data-testid={meta.testId}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragging(false);
+          const file = e.dataTransfer.files?.[0];
+          if (file) uploadBackground(file);
+        }}
+        onClick={() => document.getElementById(meta.inputId)?.click()}
+        style={imageDropzoneStyle(dragging)}
       >
-        <video
-          src={resolveEditorAssetUrl(`/media/${bg.file}`)}
-          autoPlay
-          loop
-          muted
-          playsInline
-          style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
-        />
-      </div>
-    ) : null}
-    <BackgroundMediaDropzone
-      ariaLabel="Upload looped background video"
-      testId="frame-video-dropzone"
-      inputId="frame-video-input"
-      title="Upload Looped Video"
-      subtitle="MP4, WebM, MOV up to 50MB (loops automatically)"
-      dragging={dragging}
-      setDragging={setDragging}
-      uploadBackground={uploadBackground}
-    />
-  </div>
-);
+        <div
+          style={{
+            width: 44,
+            height: 44,
+            borderRadius: "50%",
+            background: "rgba(91, 140, 255, 0.15)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <svg
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="var(--accent-select)"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path
+              vectorEffect="non-scaling-stroke"
+              d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"
+            />
+            <path vectorEffect="non-scaling-stroke" d="M12 12v9" />
+            <path vectorEffect="non-scaling-stroke" d="m16 16-4-4-4 4" />
+          </svg>
+        </div>
+        <span style={{ fontSize: 13, fontWeight: 600, color: "var(--text-primary)" }}>
+          {meta.title}
+        </span>
+        <span style={{ fontSize: 11, color: "var(--text-muted)" }}>{meta.subtitle}</span>
+      </button>
+    </div>
+  );
+};
 
 export const BackgroundTabPanels: React.FC<BackgroundTabProps> = (props) => {
   switch (props.currentTab) {
@@ -592,18 +593,10 @@ export const BackgroundTabPanels: React.FC<BackgroundTabProps> = (props) => {
       return <BackgroundGradientTab bg={props.bg} swatch={props.swatch} write={props.write} />;
     case "wallpaper":
       return <BackgroundWallpaperTab bg={props.bg} write={props.write} />;
-    case "video":
-      return (
-        <BackgroundVideoTab
-          bg={props.bg}
-          dragging={props.dragging}
-          setDragging={props.setDragging}
-          uploadBackground={props.uploadBackground}
-        />
-      );
     default:
       return (
-        <BackgroundImageTab
+        <BackgroundMediaTab
+          kind={props.currentTab === "video" ? "video" : "image"}
           bg={props.bg}
           dragging={props.dragging}
           setDragging={props.setDragging}

@@ -482,31 +482,6 @@ export const BackgroundFrameSection: React.FC<{ edits: ReturnType<typeof useEdit
               })}
             </div>
 
-            <input
-              id="frame-image-input"
-              data-testid="frame-image-input"
-              type="file"
-              accept="image/jpeg,image/png,image/webp,image/gif"
-              style={{ display: "none" }}
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                e.target.value = "";
-                if (file) uploadBackground(file);
-              }}
-            />
-            <input
-              id="frame-video-input"
-              data-testid="frame-video-input"
-              type="file"
-              accept="video/mp4,video/webm,video/quicktime"
-              style={{ display: "none" }}
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                e.target.value = "";
-                if (file) uploadBackground(file);
-              }}
-            />
-
             {/* COLOR TAB */}
             <BackgroundTabPanels
               bg={bg}
