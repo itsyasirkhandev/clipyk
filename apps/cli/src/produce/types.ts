@@ -189,7 +189,7 @@ export interface ProduceOptions {
   wallpaper?: number;
   /** `--frame-bg <path|color>`: custom framed background image, looped video, or CSS color. */
   frameBg?: string;
-  /** `--frame-padding <px>`: optional padding in pixels around the framed video (0..300). */
+  /** `--frame-padding <pct>`: optional padding around the framed video as % of frame size per axis (0..30). */
   framePadding?: number;
   /**
    * Output shape (R15). `9:16` is the vertical default every layout was tuned

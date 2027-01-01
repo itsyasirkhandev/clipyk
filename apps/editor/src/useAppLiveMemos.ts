@@ -207,9 +207,10 @@ function resolveCoverField(renderProps: RawRenderProps) {
   };
 }
 
-function resolveFrameStylePreview(doc: OverrideDoc) {
-  if (doc.frameStyle === undefined) return undefined;
-  return { ...doc.frameStyle, background: previewBackground(doc.frameStyle.background) };
+function resolveFrameStylePreview(doc: OverrideDoc, baseFrameStyle?: RawRenderProps["frameStyle"]) {
+  const effective = doc.frameStyle ?? baseFrameStyle;
+  if (effective === undefined) return undefined;
+  return { ...effective, background: previewBackground(effective.background) };
 }
 
 function buildBaseLiveProductionWithSplits(args: {
@@ -255,7 +256,7 @@ function buildBaseLiveProductionWithSplits(args: {
     captionsHidden: renderProps.captionsHiddenByFlag === true || doc.captionsHidden === true,
     graphicsHidden: doc.graphicsHidden === true,
     colorGrade: liveGradeSpec(doc.colorGrade, renderProps.colorGrade, lutPreviewSpec),
-    frameStyle: resolveFrameStylePreview(doc),
+    frameStyle: resolveFrameStylePreview(doc, renderProps.frameStyle),
     videoFileName:
       !renderProps.videoFileName || /^(?:https?|blob|data):/.test(renderProps.videoFileName)
         ? renderProps.videoFileName
@@ -299,7 +300,8 @@ function attachResolvedRedactions(
           const { redactions: _dropped, ...rest } = target;
           return rest;
         })();
-  if (zoomRegions && zoomRegions.length > 0) return { ...next, zoomRegions };
+  const effectiveZoom = zoomRegions !== undefined ? zoomRegions : target.zoomRegions;
+  if (effectiveZoom && effectiveZoom.length > 0) return { ...next, zoomRegions: effectiveZoom };
   const { zoomRegions: _zr, ...clean } = next as PlayerProductionProps & {
     zoomRegions?: OverrideDoc["zoomRegions"];
   };
@@ -434,6 +436,7 @@ function finishLiveProductionOnClock(args: {
         captionLines: transcript ? transcript.lines : props.captionLines,
       },
       resolvedRedactions,
+      doc.zoomRegions,
     ),
     reports: [...priorReports, ...carved.reports, ...resolved.reports, ...pinned.reports],
     transcript,

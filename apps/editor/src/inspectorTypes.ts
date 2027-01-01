@@ -1,6 +1,7 @@
 import type React from "react";
 import type {
   CaptionThemeId,
+  FrameStyle,
   Redaction,
   ResolvedRedaction,
   SceneCue,
@@ -56,6 +57,7 @@ export interface InspectorProps {
   captionsHiddenByFlag?: boolean;
   /** The project's baseline caption theme before `overrides.json` is applied. */
   baseCaptionTheme?: CaptionThemeId;
+  baseFrameStyle?: FrameStyle;
   fromLive?: (sec: number) => number;
   hasOldClockPreimage?: (sec: number) => boolean;
   toSourceSec?: ((sec: number) => number) | null;

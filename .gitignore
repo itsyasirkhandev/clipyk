@@ -60,3 +60,4 @@ docs/verification/
 .fallow/
 .vitest/
 .tsbuildinfo/
+docs/site/editor.html

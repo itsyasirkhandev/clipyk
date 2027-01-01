@@ -441,15 +441,15 @@ describe("coding-CLI agent and codex-cli roundtrip", () => {
       expect(entry?.hint).toBe("--wallpaper / --frame-bg");
     }
     const wallpaperOpts = await parse(
-      produceArgv(answers({ extras: { wallpaper: "7", framePadding: 48 } })),
+      produceArgv(answers({ extras: { wallpaper: "7", framePadding: 12 } })),
     );
     expect(wallpaperOpts.wallpaper).toBe(7);
-    expect(wallpaperOpts.framePadding).toBe(48);
+    expect(wallpaperOpts.framePadding).toBe(12);
 
     const videoBgOpts = await parse(
-      produceArgv(answers({ extras: { frameBg: "./loop.mp4", framePadding: 80 } })),
+      produceArgv(answers({ extras: { frameBg: "./loop.mp4", framePadding: 18 } })),
     );
     expect(videoBgOpts.frameBg).toBe("./loop.mp4");
-    expect(videoBgOpts.framePadding).toBe(80);
+    expect(videoBgOpts.framePadding).toBe(18);
   });
 });

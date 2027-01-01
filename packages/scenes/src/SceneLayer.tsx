@@ -242,6 +242,7 @@ export const SceneLayer: React.FC<{ cues: SceneCue[]; theme: Theme }> = ({ cues,
         // (full-bleed) falls back to `FULL_BLEED_GRAPHIC_SLOT` rather than
         // silently dropping the graphic — layout places the video, it does
         // not veto the component.
+        if (!Object.hasOwn(COMPONENTS, cue.component)) return null;
         const slot = graphicSlotFor(cue, { width, height });
         const Component = COMPONENTS[cue.component];
         // §115: from the end TIME — a rounded duration can reach a frame past

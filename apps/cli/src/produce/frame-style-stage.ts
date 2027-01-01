@@ -47,7 +47,7 @@ export function resolveCliFrameStyle(
     }
   }
   if (opts.framePadding !== undefined) {
-    base.padding = opts.framePadding;
+    base.padding = Math.max(0, Math.min(30, opts.framePadding));
   }
   return base;
 }

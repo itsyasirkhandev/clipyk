@@ -320,12 +320,12 @@ export function registerProduceOptions(cmd: Command): Command {
       "frame the video over a custom background image (.png/.jpg/.webp/.svg), looped background video (.mp4/.mov/.webm/.mkv), or CSS color (#RRGGBB)",
     )
     .option(
-      "--frame-padding <px>",
-      "padding in pixels around the framed video when using --wallpaper or --frame-bg (0-300)",
+      "--frame-padding <pct>",
+      "padding around the framed video as a percentage of frame size per axis (0-30, default 5) when using --wallpaper or --frame-bg",
       (raw: string) => {
         const n = Number(raw);
-        if (!Number.isInteger(n) || n < 0 || n > 300) {
-          throw new Error(`--frame-padding must be an integer from 0 to 300 (got "${raw}")`);
+        if (!Number.isInteger(n) || n < 0 || n > 30) {
+          throw new Error(`--frame-padding must be an integer from 0 to 30 (got "${raw}")`);
         }
         return n;
       },

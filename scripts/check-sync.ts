@@ -11,8 +11,9 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { findStaleEditorSourceDir } from "./editor-freshness";
 
 const ROOT = resolve(import.meta.dirname, "..");
 
@@ -176,27 +177,35 @@ function checkStandaloneRoutesParity(): SyncIssue[] {
     }));
 }
 
-function newestMtimeMs(dirPath: string): number {
-  let newest = 0;
-  for (const entry of readdirSync(dirPath, { withFileTypes: true })) {
-    const full = join(dirPath, entry.name);
-    const mtime = entry.isDirectory() ? newestMtimeMs(full) : statSync(full).mtimeMs;
-    newest = Math.max(newest, mtime);
+const WORKFLOW_SYNC_PAIRS: ReadonlyArray<readonly [string, string]> = [
+  ["docs/agent-workflow.md", ".agents/skills/produce-video/references/agent-workflow.md"],
+];
+
+function checkAgentWorkflowSync(): SyncIssue[] {
+  const issues: SyncIssue[] = [];
+  for (const [canonical, copy] of WORKFLOW_SYNC_PAIRS) {
+    const a = readFileSync(join(ROOT, canonical));
+    const b = readFileSync(join(ROOT, copy));
+    if (a.equals(b)) continue;
+    issues.push({
+      kind: "error",
+      area: "workflow-sync",
+      message:
+        `${copy} (${b.byteLength} bytes) differs from ${canonical} (${a.byteLength} bytes). ` +
+        `Copy ${canonical} to ${copy} so both stay byte-for-byte identical.`,
+    });
   }
-  return newest;
+  return issues;
 }
 
 function checkEditorDistFreshness(): SyncIssue[] {
-  const distIndex = join(ROOT, "apps/editor/dist/index.html");
-  if (!existsSync(distIndex)) return [];
-  const stale = newestMtimeMs(join(ROOT, "apps/editor/src")) > statSync(distIndex).mtimeMs;
-  if (!stale) return [];
+  const staleDir = findStaleEditorSourceDir(ROOT);
+  if (!staleDir) return [];
   return [
     {
       kind: "warn",
       area: "editor-build",
-      message:
-        'apps/editor/src is newer than apps/editor/dist — run "bun run build" so "ve edit" serves the latest UI.',
+      message: `${staleDir} is newer than apps/editor/dist — run "bun run build" so "ve edit" serves the latest UI.`,
     },
   ];
 }
@@ -268,6 +277,7 @@ function main(): void {
     ...checkCliDocsSync(),
     ...checkSceneParity(),
     ...checkStandaloneRoutesParity(),
+    ...checkAgentWorkflowSync(),
     ...checkEditorDistFreshness(),
     ...diffIssues,
   ];

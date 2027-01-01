@@ -16,12 +16,14 @@ import { emptyOverrideDoc } from "../packages/core/src/overrides-doc-schema";
 import { SHIM_LOCAL_IO_JS } from "./standalone-shim-local-io";
 import { SHIM_ROUTES_JS } from "./standalone-shim-routes";
 import { SHIM_STATE_JS } from "./standalone-shim-state";
+import { isEditorDistStale } from "./editor-freshness";
 
 interface CliOpts {
   workdir: string | null;
   out: string;
   embedVideo: boolean;
   compact: boolean;
+  noBuild: boolean;
 }
 
 interface CaptionWordLike {
@@ -109,6 +111,7 @@ function parseArgs(argv: readonly string[]): CliOpts {
       out: { type: "string", short: "o", default: DEFAULT_OUT },
       "embed-video": { type: "boolean", default: false },
       compact: { type: "boolean", default: false },
+      "no-build": { type: "boolean", default: false },
     },
   });
   return {
@@ -116,6 +119,7 @@ function parseArgs(argv: readonly string[]): CliOpts {
     out: resolve(values.out ?? DEFAULT_OUT),
     embedVideo: values["embed-video"],
     compact: values.compact,
+    noBuild: values["no-build"],
   };
 }
 
@@ -257,6 +261,43 @@ function formatSourceLabel(name: string, hasEmbeddedVideo: boolean): string {
   return hasEmbeddedVideo ? `${name} (preview proxy)` : name;
 }
 
+const SIDE_IMAGE_MIME: Record<string, string> = {
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".svg": "image/svg+xml",
+  ".gif": "image/gif",
+  ".mp4": "video/mp4",
+  ".webm": "video/webm",
+};
+
+function encodeSideImageEntry(dir: string, name: string): string | null {
+  const mime = SIDE_IMAGE_MIME[name.slice(name.lastIndexOf(".")).toLowerCase()];
+  if (!mime) return null;
+  const buf = readFileSync(join(dir, name));
+  return buf.byteLength <= 5 * 1024 * 1024 ? `data:${mime};base64,${buf.toString("base64")}` : null;
+}
+
+function loadWorkdirMediaAssets(workdir: string): Record<string, string> {
+  const dir = join(workdir, "side-images");
+  if (!existsSync(dir)) return {};
+  const assets: Record<string, string> = {};
+  for (const name of readdirSync(dir)) {
+    const dataUrl = encodeSideImageEntry(dir, name);
+    if (dataUrl) {
+      assets[`side-images/${name}`] = dataUrl;
+      assets[name] = dataUrl;
+    }
+  }
+  return assets;
+}
+
+function loadWorkdirFeedback(workdir: string): unknown[] {
+  const doc = readJsonIfExists<{ comments?: unknown[] }>(join(workdir, "feedback.json"));
+  return Array.isArray(doc?.comments) ? doc.comments : [];
+}
+
 function emptyInitialProject() {
   return {
     workdirName: "standalone",
@@ -264,6 +305,8 @@ function emptyInitialProject() {
     renderProps: null,
     overrides: emptyOverrideDoc(),
     transcript: null,
+    feedback: [] as unknown[],
+    mediaAssets: {} as Record<string, string>,
     videoBase64: "",
   };
 }
@@ -271,20 +314,18 @@ function emptyInitialProject() {
 function loadInitialProject(workdir: string | null, embedVideo: boolean, compact: boolean) {
   if (!workdir) return emptyInitialProject();
   const renderProps = readJsonIfExists<Record<string, unknown>>(join(workdir, "render-props.json"));
-  const overrides =
-    readJsonIfExists<unknown>(join(workdir, "overrides.json")) ?? emptyOverrideDoc();
-  const transcript =
-    readJsonIfExists<unknown>(join(workdir, "transcript.json")) ??
-    synthesizeTranscript(renderProps);
   const videoBase64 = loadEmbeddedVideo(workdir, renderProps, embedVideo, compact);
   const name = basename(workdir);
-
   return {
     workdirName: name,
     sourceLabel: formatSourceLabel(name, Boolean(videoBase64)),
     renderProps,
-    overrides,
-    transcript,
+    overrides: readJsonIfExists<unknown>(join(workdir, "overrides.json")) ?? emptyOverrideDoc(),
+    transcript:
+      readJsonIfExists<unknown>(join(workdir, "transcript.json")) ??
+      synthesizeTranscript(renderProps),
+    feedback: loadWorkdirFeedback(workdir),
+    mediaAssets: loadWorkdirMediaAssets(workdir),
     videoBase64,
   };
 }
@@ -295,22 +336,29 @@ function loadShimBundle(): string {
     .join("\n");
 }
 
+function runEditorBuild(repoRoot: string): void {
+  const vpBin = join(repoRoot, "node_modules", ".bin", "vp");
+  if (!existsSync(vpBin)) return;
+  execFileSync("bun", ["--bun", vpBin, "build", "apps/editor"], {
+    cwd: repoRoot,
+    stdio: "inherit",
+  });
+}
+
+function ensureEditorDist(repoRoot: string, distAssets: string, noBuild: boolean): void {
+  if (!noBuild && isEditorDistStale(repoRoot, distAssets)) {
+    runEditorBuild(repoRoot);
+  }
+  if (!existsSync(distAssets)) {
+    throw new Error("Editor is not built yet. Run `bun run build` first.");
+  }
+}
+
 function main() {
   const opts = parseArgs(process.argv.slice(2));
   const repoRoot = resolve(import.meta.dirname, "..");
   const distAssets = join(repoRoot, "apps", "editor", "dist", "assets");
-  if (!existsSync(distAssets)) {
-    const vpBin = join(repoRoot, "node_modules", ".bin", "vp");
-    if (existsSync(vpBin)) {
-      execFileSync("bun", ["--bun", vpBin, "build", "apps/editor"], {
-        cwd: repoRoot,
-        stdio: "inherit",
-      });
-    }
-    if (!existsSync(distAssets)) {
-      throw new Error("Editor is not built yet. Run `bun run build` first.");
-    }
-  }
+  ensureEditorDist(repoRoot, distAssets, opts.noBuild);
 
   const cssText = readFileSync(findAssetFile(distAssets, "index-", ".css"), "utf8").replace(
     /@font-face\s*\{[^}]*?\/assets\/[^}]*?\}/g,

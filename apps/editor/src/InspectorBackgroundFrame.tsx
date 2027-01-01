@@ -236,9 +236,10 @@ function readFileAsDataUrl(file: File): Promise<string | null> {
 
 const MEDIA_BG_KINDS: ReadonlySet<BackgroundKind> = new Set(["image", "video"]);
 
-export const BackgroundFrameSection: React.FC<{ edits: ReturnType<typeof useEdits> }> = ({
-  edits,
-}) => {
+export const BackgroundFrameSection: React.FC<{
+  edits: ReturnType<typeof useEdits>;
+  baseFrameStyle?: FrameStyle;
+}> = ({ edits, baseFrameStyle }) => {
   const [open, setOpen] = React.useState({
     background: true,
     padding: false,
@@ -247,7 +248,7 @@ export const BackgroundFrameSection: React.FC<{ edits: ReturnType<typeof useEdit
   });
   const setCard = (id: keyof typeof open): void => setOpen((o) => ({ ...o, [id]: !o[id] }));
 
-  const fs = edits.doc.frameStyle;
+  const fs = edits.doc.frameStyle ?? baseFrameStyle;
   const active = fs !== undefined;
   const base: FrameStyle = fs ?? defaultFrameStyle();
   const write = (patch: Partial<FrameStyle>, coalesce?: string): void =>

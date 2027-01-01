@@ -247,7 +247,8 @@ const ProjectColorGradeSection: React.FC<{
   edits: InspectorProps["edits"];
   lutMenu: NonNullable<InspectorProps["lutMenu"]>;
   onLutMenuChange?: InspectorProps["onLutMenuChange"];
-}> = ({ edits, lutMenu, onLutMenuChange }) => {
+  baseFrameStyle?: InspectorProps["baseFrameStyle"];
+}> = ({ edits, lutMenu, onLutMenuChange, baseFrameStyle }) => {
   const [spaceFilter, setSpaceFilter] = useState<LutSpaceFilter>("all");
   const docGrade = edits.doc.colorGrade;
   const eff = effectiveGrade(docGrade, lutMenu.configGrade);
@@ -290,7 +291,7 @@ const ProjectColorGradeSection: React.FC<{
         {sliders !== null ? <ProjectColorGradeSliders sliders={sliders} onSlide={slide} /> : null}
       </div>
       <ProjectRelightSection edits={edits} />
-      <BackgroundFrameSection edits={edits} />
+      <BackgroundFrameSection edits={edits} baseFrameStyle={baseFrameStyle} />
     </>
   );
 };
@@ -566,6 +567,7 @@ export const ProjectInspectorView: React.FC<{ props: InspectorProps }> = ({ prop
     runInfo,
     captionsHiddenByFlag,
     baseCaptionTheme,
+    baseFrameStyle,
     sfxEnabled = false,
     sfxLibrary = [],
     lutMenu = EMPTY_LUT_MENU,
@@ -613,7 +615,12 @@ export const ProjectInspectorView: React.FC<{ props: InspectorProps }> = ({ prop
           </div>
         ) : null}
       </div>
-      <ProjectColorGradeSection edits={edits} lutMenu={lutMenu} onLutMenuChange={onLutMenuChange} />
+      <ProjectColorGradeSection
+        edits={edits}
+        lutMenu={lutMenu}
+        onLutMenuChange={onLutMenuChange}
+        baseFrameStyle={baseFrameStyle}
+      />
       <ProjectRedactionsSection
         edits={edits}
         redactions={redactions}
