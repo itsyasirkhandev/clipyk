@@ -249,7 +249,7 @@ async function prepareStageLayoutSpec(
   stageHeight: number,
 ): Promise<FfmpegStageLayoutSpec | undefined> {
   const cues = props.sceneCues ?? [];
-  if (!needsStageLayoutGraph(cues)) return undefined;
+  if (!needsStageLayoutGraph(cues) && props.sourceFit !== "contain") return undefined;
   const pipMaskPaths = await preparePipMasks(
     cues,
     { width: stageWidth, height: stageHeight },

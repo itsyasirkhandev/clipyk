@@ -19,7 +19,7 @@ export type Transcript = z.infer<typeof TranscriptSchema>;
 export const CleanupLevelSchema = z.enum(["exact", "light", "standard", "aggressive", "tight"]);
 export type CleanupLevel = z.infer<typeof CleanupLevelSchema>;
 
-export const AUDIO_ENHANCE_PRESETS = ["off", "clean", "studio"] as const;
+export const AUDIO_ENHANCE_PRESETS = ["off", "clean", "studio", "speech-enhance"] as const;
 export const AudioEnhancePresetSchema = z.enum(AUDIO_ENHANCE_PRESETS);
 export type AudioEnhancePreset = z.infer<typeof AudioEnhancePresetSchema>;
 

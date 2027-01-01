@@ -277,6 +277,11 @@ async function promptAudioEnhance(): Promise<ProduceExtras["audioEnhance"]> {
         { value: "off", label: "off", hint: "leave speech audio untouched" },
         { value: "clean", label: "clean", hint: "remove background hiss & mic rumble" },
         { value: "studio", label: "studio", hint: "denoise + de-ess + presence boost" },
+        {
+          value: "speech-enhance",
+          label: "speech-enhance",
+          hint: "broadcast two-stage denoise + gate + EQ + de-ess + comp",
+        },
       ],
     }),
   ) as ProduceExtras["audioEnhance"];

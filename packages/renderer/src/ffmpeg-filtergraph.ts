@@ -109,6 +109,7 @@ function appendTrimOrConcatInputs(
   filterParts: string[],
   spans: ReadonlyArray<{ srcIn: number; srcOut: number }>,
   useConcatDemuxer: boolean,
+  fps?: number,
 ): { videoOutLabel: string; audioOutLabel: string } {
   if (useConcatDemuxer) {
     const headIn = spans[0]?.srcIn ?? 0;
@@ -125,6 +126,8 @@ function appendTrimOrConcatInputs(
   if (spans.length === 0) {
     return { videoOutLabel: "[0:v]", audioOutLabel: "[0:a]" };
   }
+  const vNormPrefix =
+    fps && Number.isFinite(fps) && fps > 0 ? `fps=${Number(fps.toFixed(4))},` : "";
   const vLabels: string[] = [];
   const aLabels: string[] = [];
   for (let i = 0; i < spans.length; i++) {
@@ -132,10 +135,10 @@ function appendTrimOrConcatInputs(
     const vLabel = `[v${i}]`;
     const aLabel = `[a${i}]`;
     filterParts.push(
-      `[0:v]trim=start=${s.srcIn.toFixed(4)}:end=${s.srcOut.toFixed(4)},setpts=PTS-STARTPTS${vLabel}`,
+      `[0:v]${vNormPrefix}trim=start=${s.srcIn.toFixed(4)}:end=${s.srcOut.toFixed(4)},setpts=PTS-STARTPTS${vLabel}`,
     );
     filterParts.push(
-      `[0:a]atrim=start=${s.srcIn.toFixed(4)}:end=${s.srcOut.toFixed(4)},asetpts=PTS-STARTPTS${aLabel}`,
+      `[0:a]atrim=start=${s.srcIn.toFixed(4)}:end=${s.srcOut.toFixed(4)},asetpts=PTS-STARTPTS,aresample=async=1${aLabel}`,
     );
     vLabels.push(vLabel);
     aLabels.push(aLabel);
@@ -541,7 +544,12 @@ export function buildFfmpegFilterGraph(params: {
 }) {
   const spans = params.spans ?? [];
   const filterParts: string[] = [];
-  const initial = appendTrimOrConcatInputs(filterParts, spans, Boolean(params.useConcatDemuxer));
+  const initial = appendTrimOrConcatInputs(
+    filterParts,
+    spans,
+    Boolean(params.useConcatDemuxer),
+    params.fps,
+  );
   let videoOutLabel = appendRedactionFilters(
     filterParts,
     initial.videoOutLabel,

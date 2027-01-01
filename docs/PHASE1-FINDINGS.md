@@ -1682,3 +1682,12 @@ The residual 0.22s is three small things stacked, and none of them is this bug. 
 
 - **Not a regression from the public-dir work.** Re-ran produce with that change stashed: 403 frames, 13.50s, identical.
 - **A uniform error reads as a taste, not a defect.** Every caption was 1.766s early by the same amount, last one included. In review that looks like "captions are a touch hot". Duration was the only number that disagreed with the plan, which is why chasing the number found the bug and reading the captions would not have.
+
+## 158. VFR trim drift, `contain` backdrop bypass, and unguarded punch-ins
+
+Found while editing a 16.7-minute VFR screen recording (`29.35 fps` avg, `1003.83s`) with `--source-fit contain` and an externally enhanced speech track:
+
+- **VFR trim ordering:** In the non-concat FFmpeg filtergraph branch (`packages/renderer/src/ffmpeg-filtergraph.ts`), `appendTrimOrConcatInputs` ran `trim`/`setpts=PTS-STARTPTS` without normalizing `[0:v]` to CFR (`fps=...`) first or adding `aresample=async=1` to `[0:a]`. On VFR captures, uneven source timestamps caused subtle drift across cuts and downstream `between(t,...)` filters. Fixed by prefixing `fps=<fps>,` before `trim` when `params.fps` is provided and adding `aresample=async=1` on `[0:a]`.
+- **Plain `--source-fit contain` skipped the blurred backdrop:** `prepareStageLayoutSpec` (`packages/renderer/src/ffmpeg-renderer.ts`) returned `undefined` whenever `needsStageLayoutGraph(cues)` was `false`, bypassing `appendStageLayoutFilters` so plain `contain` renders fell back to solid padding. And inside `needsBlurredContain` (`packages/renderer/src/ffmpeg-stage.ts`), `lutyuv` dimmed only the Y plane, leaving chroma oversaturated relative to `buildBlurredBehindChain`. Fixed both.
+- **Cut punch-ins ignored `--source-fit contain`:** `computeZoomPlanScaleExpr` already returned `null` under `contain`, matching `ProductionComposition.tsx`, but `computePunchScaleExpr` (`packages/renderer/src/ffmpeg-zoom-regions.ts`) did not check `sourceFit`. Added the `sourceFit === "contain"` guard so punch-ins match the Remotion composition and `zoomPlan`.
+- **Broadcast `speech-enhance` preset:** Added `speech-enhance` to `AUDIO_ENHANCE_PRESETS` (`packages/core/src/schema.ts`, `packages/core/src/ingest.ts`) with an 80 Hz rumble cut, two-stage adaptive FFT denoise, gentle noise gate, warmth/mud-cut/presence/air EQ, dynamic de-ess, vocal compression, and EBU R128 loudness normalization, and corrected the misleading `"dual-pass"` log string in `apps/cli/src/produce/stage-render.ts`.

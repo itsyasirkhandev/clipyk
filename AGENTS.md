@@ -32,7 +32,7 @@ The CLI handles every **deterministic** media step with zero internal LLM calls 
    - After rendering a video or creating reusable AI graphics, save graphics via `ve memory save-graphic <source> --render <clip> --tags <csv>` and archive the run via `ve memory archive <workdir> --video <out.mp4> --title "<title>" --intent "<intent>" --tags <csv>` (add `--star` for favorite reference videos), then refresh taste with `ve memory taste --learn`.
 1. **Sync & Master (CLI):**
    - `ve sync <video> <audio> [-o synced.mp4]` — GCC-PHAT cross-correlation audio-video sync + mux.
-   - `ve audio <input> --preset studio [-o clean.mp4]` — deterministic denoise, EQ, de-ess, and EBU R128 loudness normalization.
+   - `ve audio <input> --preset studio|speech-enhance [-o clean.mp4]` — deterministic denoise, EQ, de-ess, optional gate/compression (`speech-enhance`), and EBU R128 loudness normalization.
 2. **Transcribe & Analyze (CLI):**
    - Let the user choose between remote Groq Whisper (`ve transcribe <input> --groq --json`, requires `GROQ_API_KEY` / `CLIPYK_WHISPER_API_KEY`, auto-chunked for >24 MB recordings) and local transcription (`ve transcribe <input> --json` via `whisper-cli`), emitting `workdir`, indexed `words`, and mechanical `cutCandidates`.
 3. **Editorial Plan (Agent):**

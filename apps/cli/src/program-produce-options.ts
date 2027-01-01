@@ -202,7 +202,7 @@ export function registerProduceOptions(cmd: Command): Command {
     )
     .option(
       "--audio-enhance <preset>",
-      'clean and enhance speech audio: off (default) | clean (remove background hiss & mic rumble) | studio (denoise + de-ess + presence boost). Config key: "audioEnhance"',
+      'clean and enhance speech audio: off (default) | clean (remove background hiss & mic rumble) | studio (denoise + de-ess + presence boost) | speech-enhance (broadcast two-stage denoise + gate + EQ + de-ess + compression). Config key: "audioEnhance"',
       (v: string) => {
         const parsed = AudioEnhancePresetSchema.safeParse(v.trim());
         if (!parsed.success) {
