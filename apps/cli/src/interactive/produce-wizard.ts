@@ -505,12 +505,61 @@ async function promptTextExtras(
   }
 }
 
+async function promptFrameBackground(extras: ProduceExtras): Promise<void> {
+  const mode = unwrap<"wallpaper" | "media">(
+    await select({
+      message: "Frame background source",
+      initialValue: "wallpaper",
+      options: [
+        { value: "wallpaper", label: "Bundled studio wallpaper (1–17)", hint: "--wallpaper" },
+        {
+          value: "media",
+          label: "Custom image, looped video (.mp4/.mov/.webm), or CSS color",
+          hint: "--frame-bg",
+        },
+      ],
+    }),
+  );
+  if (mode === "wallpaper") {
+    extras.wallpaper = unwrap<string>(
+      await text({
+        message: "Wallpaper number (1–17)",
+        placeholder: "1",
+        initialValue: "1",
+        validate: (v) => {
+          const n = Number.parseInt((v ?? "").trim(), 10);
+          return Number.isInteger(n) && n >= 1 && n <= 17
+            ? undefined
+            : "enter a number from 1 to 17";
+        },
+      }),
+    ).trim();
+  } else {
+    extras.frameBg = unwrap<string>(
+      await text({
+        message: "Background image path, looped video path, or CSS color",
+        placeholder: "./bg-loop.mp4 or #0f172a",
+        validate: (v) => (v?.trim() ? undefined : "a path or color is required"),
+      }),
+    ).trim();
+  }
+  const padRaw = await promptTrimmedOptional(
+    "Frame padding in px (0–300, empty = default 60)",
+    "60",
+  );
+  if (padRaw !== undefined) {
+    const pad = Number.parseInt(padRaw, 10);
+    if (Number.isInteger(pad) && pad >= 0 && pad <= 300) extras.framePadding = pad;
+  }
+}
+
 async function promptVisualExtras(
   chosen: Set<string>,
   outPath: string,
   extras: ProduceExtras,
 ): Promise<void> {
   if (chosen.has("captionTheme")) extras.captionTheme = await promptCaptionTheme();
+  if (chosen.has("frameBackground")) await promptFrameBackground(extras);
   if (chosen.has("colorGrade")) extras.colorGrade = await promptColorGrade();
   if (chosen.has("redact") || chosen.has("redactPii")) {
     await promptRedactionFollowups(extras);
