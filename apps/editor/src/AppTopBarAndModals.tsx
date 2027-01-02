@@ -17,6 +17,12 @@ import { OverlayTray } from "./OverlayTray";
 import { LogoSuggestionPopover } from "./LogoSuggestionPopover";
 import { AppGraphicEditorHost } from "./AppGraphicEditorHost";
 import { graphicDeleteFor } from "./deleteScene";
+import {
+  StandaloneExportControls,
+  StandaloneOpenControl,
+  StandaloneStatusPill,
+} from "./StandaloneChrome";
+import { isStandaloneMode } from "./standaloneMode";
 import type { AppState, LiveProduction } from "./useAppController";
 import {
   ghostButton,
@@ -222,22 +228,29 @@ const AppTopBarActions: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
     showLibrary,
     setShowLibrary,
     addBlurAtPlayhead,
+    onSave,
   } = s;
+  const standalone = isStandaloneMode();
+  const showCleanupButton = !standalone || s.cleanupCutlist.length > 0;
   const openTitle = workdirPath
     ? `Open another project (currently ${workdirPath})`
     : "Open another project";
   return (
     <div className="clipyk-topbar-actions">
-      <button
-        type="button"
-        className="clipyk-btn"
-        data-testid="open-button"
-        style={ghostButton}
-        onClick={() => setShowPicker(true)}
-        title={openTitle}
-      >
-        Open
-      </button>
+      {standalone ? (
+        <StandaloneOpenControl />
+      ) : (
+        <button
+          type="button"
+          className="clipyk-btn"
+          data-testid="open-button"
+          style={ghostButton}
+          onClick={() => setShowPicker(true)}
+          title={openTitle}
+        >
+          Open
+        </button>
+      )}
       <button
         type="button"
         className="clipyk-btn"
@@ -274,26 +287,30 @@ const AppTopBarActions: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
       >
         Transcript
       </button>
-      <button
-        type="button"
-        className="clipyk-btn"
-        data-testid="cover-button"
-        style={activeBorderStyle(showCover)}
-        onClick={() => setShowCover(true)}
-        title="Retype the cover headline or re-cut its frame in seconds without a full re-render"
-      >
-        Cover
-      </button>
-      <button
-        type="button"
-        className="clipyk-btn"
-        data-testid="cleanup-button"
-        style={activeBorderStyle(showCleanup)}
-        onClick={() => setShowCleanup(true)}
-        title="Review what produce removed and keep whole categories; the preview plays your choices immediately"
-      >
-        Cleanup
-      </button>
+      {standalone ? null : (
+        <button
+          type="button"
+          className="clipyk-btn"
+          data-testid="cover-button"
+          style={activeBorderStyle(showCover)}
+          onClick={() => setShowCover(true)}
+          title="Retype the cover headline or re-cut its frame in seconds without a full re-render"
+        >
+          Cover
+        </button>
+      )}
+      {showCleanupButton ? (
+        <button
+          type="button"
+          className="clipyk-btn"
+          data-testid="cleanup-button"
+          style={activeBorderStyle(showCleanup)}
+          onClick={() => setShowCleanup(true)}
+          title="Review what produce removed and keep whole categories; the preview plays your choices immediately"
+        >
+          Cleanup
+        </button>
+      ) : null}
       <button
         type="button"
         className="clipyk-btn"
@@ -316,7 +333,11 @@ const AppTopBarActions: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
         + Blur
       </button>
       <span className="clipyk-topbar-divider" aria-hidden="true" />
-      <AppYoutubeMenu s={s} />
+      {standalone ? (
+        <StandaloneExportControls dirty={edits.dirty} onSave={onSave} />
+      ) : (
+        <AppYoutubeMenu s={s} />
+      )}
     </div>
   );
 };
@@ -345,6 +366,7 @@ const DirtyStatusLabel: React.FC<{ dirty: boolean }> = ({ dirty }) => (
 
 export const AppTopBar: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, live }) => {
   const { edits, workdirPath, showShortcuts, setShowShortcuts } = s;
+  const standalone = isStandaloneMode();
   return (
     <header className="clipyk-topbar" style={topBar}>
       <h1 style={{ ...wordmark, display: "inline-flex", alignItems: "center", gap: 6 }}>
@@ -377,7 +399,9 @@ export const AppTopBar: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
         </svg>
         clipyk
       </h1>
-      {workdirPath ? (
+      {standalone ? (
+        <StandaloneStatusPill />
+      ) : workdirPath ? (
         <span data-testid="workdir-label" style={workdirLabel} title={workdirPath}>
           {workdirPath.split("/").filter(Boolean).slice(-2).join("/")}
         </span>
@@ -619,16 +643,19 @@ const AppConfirmModals: React.FC<{ s: AppState }> = ({ s }) => (
   </>
 );
 
-export const AppModals: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, live }) => (
-  <>
-    <AppInfoPanelModals s={s} />
-    <AppPublishPanelModals s={s} live={live} />
-    <AppRenderModalHost s={s} />
-    <AppOverlayModals s={s} />
-    <AppGraphicEditorHost s={s} live={live} />
-    <AppConfirmModals s={s} />
-  </>
-);
+export const AppModals: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, live }) => {
+  const standalone = isStandaloneMode();
+  return (
+    <>
+      <AppInfoPanelModals s={s} />
+      {standalone ? null : <AppPublishPanelModals s={s} live={live} />}
+      {standalone ? null : <AppRenderModalHost s={s} />}
+      <AppOverlayModals s={s} />
+      <AppGraphicEditorHost s={s} live={live} />
+      <AppConfirmModals s={s} />
+    </>
+  );
+};
 
 const UndoIcon: React.FC = () => (
   <svg

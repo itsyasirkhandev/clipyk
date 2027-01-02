@@ -10,6 +10,8 @@ import { ChunkPipelineBar } from "./ChunkPipelineBar";
 import { OverlayImageBox } from "./OverlayImageBox";
 import { Inspector } from "./Inspector";
 import { TranscriptPanel } from "./TranscriptPanel";
+import { StandaloneRelinkOverlay } from "./StandaloneChrome";
+import { isStandaloneMode } from "./standaloneMode";
 import {
   STAGE_PAD,
   TRANSCRIPT_WIDTH_KEY,
@@ -271,6 +273,7 @@ const AppStageColumn: React.FC<AppStageProps> = ({ s, live, playerW, stageNeedsS
             <StageRateChip rate={rate} onCycle={() => onTransport("L")} />
           </div>
         </div>
+        <StageStandaloneRelinkHost />
       </div>
       <StageViewZoomBar
         viewZoom={viewZoom}
@@ -285,17 +288,30 @@ const AppStageColumn: React.FC<AppStageProps> = ({ s, live, playerW, stageNeedsS
             applying={feedback.applying}
             applySummary={feedback.applySummary}
             applyOutcome={feedback.applyOutcome}
-            onApplyWithAi={feedback.applyWithAi}
+            onApplyWithAi={standaloneApplyWithAi(feedback.applyWithAi)}
             onSeek={(sec) => playerRef.current?.seekTo(Math.round(sec * live.settings.fps))}
             onToggleResolve={feedback.toggleResolve}
             onDelete={feedback.removeComment}
           />
         }
       />
-      <ChunkPipelineBar playerRef={playerRef} fps={live.settings.fps} />
+      <StageChunkPipelineHost playerRef={playerRef} fps={live.settings.fps} />
     </main>
   );
 };
+
+function standaloneApplyWithAi(fn: () => Promise<void>): (() => Promise<void>) | undefined {
+  return isStandaloneMode() ? undefined : fn;
+}
+
+const StageStandaloneRelinkHost: React.FC = () =>
+  isStandaloneMode() ? <StandaloneRelinkOverlay /> : null;
+
+const StageChunkPipelineHost: React.FC<{
+  playerRef: AppState["playerRef"];
+  fps: number;
+}> = ({ playerRef, fps }) =>
+  isStandaloneMode() ? null : <ChunkPipelineBar playerRef={playerRef} fps={fps} />;
 
 function persistWidth(key: string, value: number): void {
   try {

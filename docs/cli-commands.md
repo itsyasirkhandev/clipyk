@@ -335,19 +335,25 @@ clipyk edit [workdir] [--port <n>] [--no-open]
 
 _Note:_ In a source checkout, run `bun run build` (or `bun --filter @clipyk/editor build`) once before running `clipyk edit`.
 
-#### Standalone single-file HTML editor (`bun run build:standalone`)
+#### Standalone single-file & hosted web editor (`bun run build:standalone`)
 
-To use the full web editor in static environments (such as Gemini Canvas or a saved `.html` file) without running a live server, build a self-contained HTML bundle:
+To use the web editor in static environments (such as Gemini Canvas, GitHub Pages `editor.html`, or a saved `.html` file) without running a live local server, build a self-contained HTML bundle or generate a compressed hosted editor URL:
 
 ```sh
-bun run build:standalone [--workdir <dir>] [--embed-video] [-o <out.html>]
+bun run build:standalone [--workdir <dir>] [--embed-video] [--video-url <https://...>] [--hosted-url] [-o <out.html>]
 ```
 
-- `--workdir <dir>` (`-w`): Optional workdir to preload (`render-props.json`, `overrides.json`, `transcript.json`).
-- `--embed-video`: Optional flag to inline a lightweight 360p preview proxy of the workdir's video.
+- `--workdir <dir>` (`-w`): Optional workdir to preload (`render-props.json`, `overrides.json`, `transcript.json`, `feedback.json`, `cleanup.json`, `side-images/`, `sfx/`).
+- `--embed-video`: Optional flag to inline a preview proxy of the workdir's video (automatically skipped if the resulting HTML would exceed `--max-embed-mb`, default `11` MB, to stay within Gemini Canvas's 12 MB cap).
+- `--max-embed-mb <N>`: Maximum HTML size budget in MB when `--embed-video` is enabled (default: `11`).
+- `--video-url <url>`: Direct HTTPS video URL (e.g. presigned R2/S3 `.mp4`) for zero-click Full-HD streaming without embedding video bytes in the HTML.
+- `--hosted-url`: Print a compressed `https://itsyasirkhandev.github.io/clipyk/editor.html#p=<deflate-base64url>` link (`--hosted-base <url>` overrides the base URL). Hash fragments stay client-side and are never sent to a server.
 - `-o <out.html>` (`--out`): Output HTML path (default: `apps/editor/dist/clipyk-standalone.html`).
 
-The standalone editor includes a docked top bar to stream long local videos or workdir folders directly from disk (`showDirectoryPicker` / `webkitdirectory` / local video picker), save `overrides.json` back to disk when read/write access is granted, or download/copy `overrides.json` for local CLI rendering.
+In standalone/online mode, the editor hides CLI-only controls (`Cover`, `YouTube`, `Publish`, `Shrink`, `Render now`, chunk stitching, LUT import, AI feedback apply, and re-transcribe) and shows a single focused top bar:
+
+- **Full-HD Local Relink (Preserves Agent Timeline):** When a plan is loaded without embedded video, drop or select your original Full-HD/4K MP4 to stream directly from disk via `URL.createObjectURL(file)` with zero upload while keeping every cut, caption, zoom, background, graphic, and override intact. On top-level HTTPS origins (such as GitHub Pages `editor.html`), file handles persist in IndexedDB for 1-click reconnect.
+- **Workdirs & `.clipyk` Bundles:** Open a workdir folder (`showDirectoryPicker` / `webkitdirectory`) or drop a `.clipyk` ZIP bundle directly onto the editor, then copy or download `overrides.json` (or auto-save directly to disk when read/write folder access is granted) for final FFmpeg rendering.
 
 ---
 

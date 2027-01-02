@@ -1,3 +1,590 @@
 // Browser shim source bundled inline by scripts/build-standalone-editor.ts
-export const SHIM_LOCAL_IO_JS =
-  '(function () {\n  const shim = window.__clipykShim;\n  const { state } = shim;\n\n  async function loadSingleLocalVideo(file) {\n    shim.updateStatusBadge(`Probing ${file.name} (${shim.formatBytes(file.size)})...`);\n    const blobUrl = URL.createObjectURL(file);\n    try {\n      const meta = await shim.probeVideoMetadata(blobUrl);\n      shim.revokeOldBlobUrls();\n      state.localFiles.clear();\n      state.activeDirHandle = null;\n      state.localFiles.set(file.name, file);\n      state.localFiles.set(file.name.toLowerCase(), file);\n      state.localBlobUrls.set(file.name, blobUrl);\n      state.currentVideoBlob = file;\n      state.currentVideoUrl = blobUrl;\n      state.currentWorkdirName = `local-video: ${file.name}`;\n      state.currentSourceLabel = `${file.name} (${shim.formatDur(meta.duration)} \u2022 ${meta.width}\u00d7${meta.height} \u2022 ${shim.formatBytes(file.size)})`;\n      state.currentRenderProps = {\n        videoFileName: blobUrl,\n        spans: [{ srcIn: 0, srcOut: meta.duration, outIn: 0, outOut: meta.duration }],\n        captionLines: [],\n        sceneCues: [],\n        baseSceneCues: [],\n        theme: state.defaultTheme,\n        settings: { width: meta.width, height: meta.height, fps: 30 },\n        outputDurationSec: meta.duration,\n        zoomPlan: [],\n        sourceTextRegions: [],\n      };\n      state.currentTranscript = null;\n      state.currentOverrides = shim.normalizeOverrides(null);\n      state.currentFeedback = [];\n      state.currentCleanup = [];\n      shim.triggerEditorReload();\n    } catch (err) {\n      URL.revokeObjectURL(blobUrl);\n      shim.updateStatusBadge();\n      alert(err.message || String(err));\n    }\n  }\n\n  function indexWorkdirEntries(fileEntries) {\n    let firstVideoFile = null;\n    for (const { relPath, file } of fileEntries) {\n      const clean = relPath.replace(/^\\/+/, "");\n      state.localFiles.set(clean, file);\n      state.localFiles.set(clean.toLowerCase(), file);\n      if (!firstVideoFile && /\\.(mp4|mov|webm|m4v)$/i.test(clean)) {\n        firstVideoFile = { relPath: clean, file };\n      }\n    }\n    return firstVideoFile;\n  }\n\n  async function resolveWorkdirTranscript(renderProps) {\n    const trFile = shim.getLocalFile("transcript.json");\n    if (trFile) return JSON.parse(await trFile.text());\n    if (!Array.isArray(renderProps.captionLines)) return null;\n    const words = [];\n    for (const line of renderProps.captionLines) {\n      for (const wd of line.words || []) words.push({ text: wd.text, start: wd.start, end: wd.end });\n    }\n    return words.length ? { language: "en", words } : null;\n  }\n\n  async function loadWorkdirFeedback() {\n    const fbFile = shim.getLocalFile("feedback.json");\n    if (!fbFile) return [];\n    try {\n      const parsed = JSON.parse(await fbFile.text());\n      return Array.isArray(parsed) ? parsed : parsed.comments || [];\n    } catch {\n      return [];\n    }\n  }\n\n  function buildWorkdirLabel(dirName, props, fileSize) {\n    const dur = props.outputDurationSec || (props.spans && props.spans[0] ? props.spans[0].outOut : 0);\n    const w = (props.settings && props.settings.width) || "?";\n    const h = (props.settings && props.settings.height) || "?";\n    return `${dirName} (${shim.formatDur(dur)} \u2022 ${w}\u00d7${h} \u2022 ${shim.formatBytes(fileSize)})`;\n  }\n\n  async function loadLocalWorkdirFromEntries(dirName, fileEntries, dirHandle) {\n    shim.updateStatusBadge(`Indexing ${dirName}...`);\n    shim.revokeOldBlobUrls();\n    state.localFiles.clear();\n    state.activeDirHandle = dirHandle || null;\n\n    const firstVideoFile = indexWorkdirEntries(fileEntries);\n    const propsFile = shim.getLocalFile("render-props.json");\n    if (!propsFile) {\n      if (firstVideoFile) return loadSingleLocalVideo(firstVideoFile.file);\n      shim.updateStatusBadge();\n      alert("No render-props.json or video file found in that folder.");\n      return;\n    }\n\n    const rawProps = JSON.parse(await propsFile.text());\n    const videoRel = rawProps.videoFileName || (firstVideoFile && firstVideoFile.relPath) || "mezzanine.mp4";\n    const videoFile = shim.getLocalFile(videoRel) || (firstVideoFile && firstVideoFile.file) || null;\n    if (!videoFile) {\n      shim.updateStatusBadge();\n      alert(`Found render-props.json, but video file "${videoRel}" is missing in this folder.`);\n      return;\n    }\n\n    const videoBlobUrl = URL.createObjectURL(videoFile);\n    state.localBlobUrls.set(videoRel, videoBlobUrl);\n    state.currentVideoBlob = videoFile;\n    state.currentVideoUrl = videoBlobUrl;\n    state.currentRenderProps = shim.rewritePropsMediaUrls(rawProps, videoBlobUrl);\n    state.currentWorkdirName = dirName;\n    state.currentSourceLabel = buildWorkdirLabel(dirName, state.currentRenderProps, videoFile.size);\n\n    const ovFile = shim.getLocalFile("overrides.json");\n    state.currentOverrides = shim.normalizeOverrides(ovFile ? JSON.parse(await ovFile.text()) : null);\n    state.currentTranscript = await resolveWorkdirTranscript(state.currentRenderProps);\n    state.currentFeedback = await loadWorkdirFeedback();\n    shim.triggerEditorReload();\n  }\n\n  async function readDirectoryHandleRecursive(dirHandle, prefix = "") {\n    const entries = [];\n    for await (const [name, handle] of dirHandle.entries()) {\n      const rel = prefix ? `${prefix}/${name}` : name;\n      if (handle.kind === "file") {\n        entries.push({ relPath: rel, file: await handle.getFile() });\n      } else if (handle.kind === "directory" && !name.startsWith(".")) {\n        entries.push(...(await readDirectoryHandleRecursive(handle, rel)));\n      }\n    }\n    return entries;\n  }\n\n  async function autoFlushUnsavedEdits() {\n    const buttons = Array.from(document.querySelectorAll("#root button"));\n    const saveBtn = buttons.find((b) => !b.disabled && /^save\\b/i.test((b.textContent || "").trim()));\n    if (saveBtn) {\n      saveBtn.click();\n      await new Promise((r) => setTimeout(r, 150));\n    }\n  }\n\n  function openJsonExportModal(payload, copiedOk) {\n    const existing = document.getElementById("clipyk-json-modal");\n    if (existing) existing.remove();\n    const overlay = document.createElement("div");\n    overlay.id = "clipyk-json-modal";\n    overlay.style.cssText =\n      "position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,0.72);display:flex;align-items:center;justify-content:center;padding:16px;font-family:system-ui,-apple-system,sans-serif;";\n    overlay.innerHTML = `\n      <div style="background:#15151b;border:1px solid #3f3f46;border-radius:10px;width:min(680px,95vw);max-height:85vh;display:flex;flex-direction:column;padding:14px;gap:10px;color:#f4f4f5;box-shadow:0 20px 50px rgba(0,0,0,0.6);">\n        <div style="display:flex;align-items:center;justify-content:space-between;">\n          <strong style="font-size:13px;">${copiedOk ? "Copied to clipboard" : "Press Ctrl+C / Cmd+C to copy your edits JSON"}</strong>\n          <button id="clipyk-modal-close" style="cursor:pointer;background:#27272a;border:1px solid #3f3f46;color:#e4e4e7;padding:3px 9px;border-radius:5px;font-size:12px;">Close</button>\n        </div>\n        <textarea id="clipyk-modal-ta" readonly style="width:100%;height:340px;background:#0b0b0e;color:#a7f3d0;border:1px solid #27272a;border-radius:6px;padding:10px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;resize:vertical;box-sizing:border-box;"></textarea>\n        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">\n          <span style="font-size:11px;color:#a1a1aa;">Local render: drop overrides.json in your workdir and run <code>clipyk</code></span>\n          <div style="display:flex;gap:8px;">\n            <button id="clipyk-modal-select" style="cursor:pointer;background:#2563eb;border:none;color:#fff;padding:5px 11px;border-radius:5px;font-size:12px;font-weight:600;">Select All</button>\n            <button id="clipyk-modal-dl" style="cursor:pointer;background:#059669;border:none;color:#fff;padding:5px 11px;border-radius:5px;font-size:12px;font-weight:600;">Download overrides.json</button>\n          </div>\n        </div>\n      </div>\n    `;\n    document.body.appendChild(overlay);\n    const ta = document.getElementById("clipyk-modal-ta");\n    ta.value = payload;\n    ta.focus();\n    ta.select();\n    document.getElementById("clipyk-modal-close").onclick = () => overlay.remove();\n    overlay.addEventListener("click", (ev) => {\n      if (ev.target === overlay) overlay.remove();\n    });\n    document.getElementById("clipyk-modal-select").onclick = () => {\n      ta.focus();\n      ta.select();\n      try {\n        document.execCommand("copy");\n      } catch {}\n    };\n    document.getElementById("clipyk-modal-dl").onclick = () => window.__clipykDownloadOverrides();\n  }\n\n  async function tryClipboardApi(text) {\n    if (!navigator.clipboard || typeof navigator.clipboard.writeText !== "function") return false;\n    try {\n      await navigator.clipboard.writeText(text);\n      return true;\n    } catch {\n      return false;\n    }\n  }\n\n  function tryExecCommandCopy(text) {\n    try {\n      const ta = document.createElement("textarea");\n      ta.value = text;\n      ta.setAttribute("readonly", "");\n      ta.style.cssText = "position:fixed;top:-9999px;left:-9999px;opacity:0;";\n      document.body.appendChild(ta);\n      ta.focus();\n      ta.select();\n      const ok = document.execCommand("copy");\n      ta.remove();\n      return Boolean(ok);\n    } catch {\n      return false;\n    }\n  }\n\n  async function copyTextRobust(text) {\n    return (await tryClipboardApi(text)) || tryExecCommandCopy(text);\n  }\n\n  async function handleOpenWorkdirClick() {\n    if (typeof window.showDirectoryPicker === "function") {\n      try {\n        const dirHandle = await window.showDirectoryPicker({ mode: "readwrite" });\n        const entries = await readDirectoryHandleRecursive(dirHandle);\n        await loadLocalWorkdirFromEntries(dirHandle.name, entries, dirHandle);\n        return;\n      } catch (err) {\n        if (err && err.name === "AbortError") return;\n      }\n    }\n    document.getElementById("clipyk-workdir-fallback").click();\n  }\n\n  function buildTopBarElement() {\n    const bar = document.createElement("div");\n    bar.id = "clipyk-local-stream-bar";\n    bar.innerHTML = `\n      <div class="clipyk-bar-group">\n        <span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#22c55e;"></span>\n        <span id="clipyk-stream-status" style="color:#a1a1aa;font-weight:500;">Disk Stream</span>\n      </div>\n      <div class="clipyk-bar-group" id="clipyk-bar-actions">\n        <button id="clipyk-open-workdir" title="Open an clipyk workdir folder" style="cursor:pointer;background:#27272a;border:1px solid #3f3f46;color:#f4f4f5;padding:3px 9px;border-radius:5px;font-weight:500;font-size:11.5px;">Open Workdir</button>\n        <input id="clipyk-workdir-fallback" type="file" webkitdirectory directory multiple style="display:none;" />\n        <label title="Stream any local MP4/MOV/WebM straight from your SSD" style="cursor:pointer;background:#2563eb;border:1px solid #3b82f6;color:#fff;padding:3px 9px;border-radius:5px;font-weight:500;font-size:11.5px;">\n          Open Local Video\n          <input id="clipyk-open-video" type="file" accept="video/*" style="display:none;" />\n        </label>\n        <label title="Attach a render-props.json to the currently streaming video" style="cursor:pointer;background:#18181b;border:1px solid #3f3f46;color:#d4d4d8;padding:3px 8px;border-radius:5px;font-size:11.5px;">\n          + Props JSON\n          <input id="clipyk-open-props" type="file" accept=".json,application/json" style="display:none;" />\n        </label>\n        <button id="clipyk-dl-overrides" style="cursor:pointer;background:#059669;border:1px solid #10b981;color:#fff;padding:3px 9px;border-radius:5px;font-weight:500;font-size:11.5px;">Download overrides.json</button>\n        <button id="clipyk-copy-edits" style="cursor:pointer;background:#18181b;border:1px solid #3f3f46;color:#d4d4d8;padding:3px 8px;border-radius:5px;font-size:11.5px;">Copy JSON</button>\n      </div>\n    `;\n    return bar;\n  }\n\n  function bindTopBarHandlers() {\n    document.getElementById("clipyk-open-workdir").addEventListener("click", handleOpenWorkdirClick);\n\n    document.getElementById("clipyk-workdir-fallback").addEventListener("change", async (ev) => {\n      const files = Array.from(ev.target.files || []);\n      if (!files.length) return;\n      const rootName = (files[0].webkitRelativePath || "workdir").split("/")[0];\n      const entries = files.map((file) => {\n        const parts = (file.webkitRelativePath || file.name).split("/");\n        return { relPath: parts.length > 1 ? parts.slice(1).join("/") : file.name, file };\n      });\n      await loadLocalWorkdirFromEntries(rootName, entries, null);\n      ev.target.value = "";\n    });\n\n    document.getElementById("clipyk-open-video").addEventListener("change", async (ev) => {\n      const file = ev.target.files && ev.target.files[0];\n      if (!file) return;\n      await loadSingleLocalVideo(file);\n      ev.target.value = "";\n    });\n\n    document.getElementById("clipyk-open-props").addEventListener("change", async (ev) => {\n      const file = ev.target.files && ev.target.files[0];\n      if (!file) return;\n      try {\n        state.currentRenderProps = shim.rewritePropsMediaUrls(JSON.parse(await file.text()), state.currentVideoUrl);\n        shim.triggerEditorReload();\n      } catch (e) {\n        alert("Invalid render-props.json: " + e.message);\n      }\n      ev.target.value = "";\n    });\n\n    document.getElementById("clipyk-dl-overrides").addEventListener("click", () => {\n      void window.__clipykDownloadOverrides();\n    });\n\n    document.getElementById("clipyk-copy-edits").addEventListener("click", async (e) => {\n      await autoFlushUnsavedEdits();\n      const payload = JSON.stringify({ overrides: state.currentOverrides, feedback: state.currentFeedback }, null, 2);\n      const btn = e.currentTarget;\n      const prev = btn.textContent;\n      if (await copyTextRobust(payload)) {\n        btn.textContent = "Copied!";\n        setTimeout(() => {\n          btn.textContent = prev;\n        }, 2000);\n      } else {\n        openJsonExportModal(payload, false);\n      }\n    });\n  }\n\n  window.__clipykOpenExportModal = async () => {\n    await autoFlushUnsavedEdits();\n    const payload = JSON.stringify({ overrides: state.currentOverrides, feedback: state.currentFeedback }, null, 2);\n    openJsonExportModal(payload, false);\n  };\n\n  window.__clipykDownloadOverrides = async () => {\n    await autoFlushUnsavedEdits();\n    const blob = new Blob([JSON.stringify(state.currentOverrides, null, 2)], { type: "application/json" });\n    const a = document.createElement("a");\n    a.href = URL.createObjectURL(blob);\n    a.download = "overrides.json";\n    a.click();\n  };\n\n  window.addEventListener("DOMContentLoaded", () => {\n    document.body.insertBefore(buildTopBarElement(), document.getElementById("root"));\n    shim.updateStatusBadge();\n    bindTopBarHandlers();\n  });\n})();\n';
+export const SHIM_LOCAL_IO_JS = `(function () {
+  const shim = window.__clipykShim;
+  const { state } = shim;
+
+  const IDB_NAME = "clipyk-standalone-handles";
+  const IDB_STORE = "video-handles";
+
+  function canUseTopLevelHandles() {
+    try {
+      return window.top === window && typeof indexedDB !== "undefined" && typeof window.showOpenFilePicker === "function";
+    } catch {
+      return false;
+    }
+  }
+
+  function handleStorageKey() {
+    return (state.expectedVideoName || state.currentWorkdirName || "default").toLowerCase();
+  }
+
+  function openHandleDb() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        if (!req.result.objectStoreNames.contains(IDB_STORE)) {
+          req.result.createObjectStore(IDB_STORE);
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function persistVideoHandle(handle) {
+    if (!handle || !canUseTopLevelHandles()) return;
+    try {
+      const db = await openHandleDb();
+      const tx = db.transaction(IDB_STORE, "readwrite");
+      tx.objectStore(IDB_STORE).put(handle, handleStorageKey());
+      state.savedHandle = handle;
+      state.savedHandleName = handle.name || null;
+      shim.notifyBridgeListeners();
+    } catch {}
+  }
+
+  async function refreshSavedHandleHint() {
+    if (!canUseTopLevelHandles()) return;
+    try {
+      const db = await openHandleDb();
+      const tx = db.transaction(IDB_STORE, "readonly");
+      const req = tx.objectStore(IDB_STORE).get(handleStorageKey());
+      const handle = await new Promise((resolve) => {
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => resolve(null);
+      });
+      state.savedHandle = handle;
+      state.savedHandleName = handle && handle.name ? handle.name : null;
+      shim.notifyBridgeListeners();
+    } catch {}
+  }
+
+  function checkDurationMismatch(actualSec) {
+    const expected = state.expectedDurationSec;
+    if (!expected || !Number.isFinite(expected) || expected <= 0) return null;
+    if (Math.abs(actualSec - expected) <= 1.0) return null;
+    return \`Linked video is \${shim.formatDur(actualSec)}, while this timeline expects \${shim.formatDur(expected)} \u2014 verify this is the matching source video.\`;
+  }
+
+  async function loadSingleLocalVideo(file, fileHandle) {
+    const blobUrl = URL.createObjectURL(file);
+    try {
+      const meta = await shim.probeVideoMetadata(blobUrl);
+      shim.revokeOldBlobUrls();
+      state.localFiles.clear();
+      state.activeDirHandle = null;
+      state.isEmbeddedProxy = false;
+      state.durationWarning = null;
+      state.expectedVideoName = file.name;
+      state.expectedDurationSec = meta.duration;
+      state.localFiles.set(file.name, file);
+      state.localFiles.set(file.name.toLowerCase(), file);
+      state.localBlobUrls.set(file.name, blobUrl);
+      state.currentVideoBlob = file;
+      state.currentVideoUrl = blobUrl;
+      state.currentWorkdirName = \`local-video: \${file.name}\`;
+      state.currentSourceLabel = \`\${file.name} (\${shim.formatDur(meta.duration)} \u2022 \${meta.width}\u00d7\${meta.height} \u2022 \${shim.formatBytes(file.size)})\`;
+      state.currentRenderProps = {
+        videoFileName: blobUrl,
+        spans: [{ srcIn: 0, srcOut: meta.duration, outIn: 0, outOut: meta.duration }],
+        captionLines: [],
+        sceneCues: [],
+        baseSceneCues: [],
+        theme: state.defaultTheme,
+        settings: { width: meta.width, height: meta.height, fps: 30 },
+        outputDurationSec: meta.duration,
+        zoomPlan: [],
+        sourceTextRegions: [],
+      };
+      state.currentTranscript = null;
+      state.currentOverrides = shim.normalizeOverrides(null);
+      state.currentFeedback = [];
+      state.currentCleanup = [];
+      if (fileHandle) void persistVideoHandle(fileHandle);
+      shim.triggerEditorReload();
+    } catch (err) {
+      URL.revokeObjectURL(blobUrl);
+      shim.notifyBridgeListeners();
+      alert(err.message || String(err));
+    }
+  }
+
+  async function relinkLocalVideo(file, fileHandle) {
+    if (!state.currentRenderProps) {
+      return loadSingleLocalVideo(file, fileHandle);
+    }
+    const blobUrl = URL.createObjectURL(file);
+    try {
+      const meta = await shim.probeVideoMetadata(blobUrl);
+      if (state.currentVideoUrl && state.currentVideoUrl.startsWith("blob:")) {
+        try {
+          URL.revokeObjectURL(state.currentVideoUrl);
+        } catch {}
+      }
+      state.isEmbeddedProxy = false;
+      state.localFiles.set(file.name, file);
+      state.localFiles.set(file.name.toLowerCase(), file);
+      if (state.expectedVideoName) {
+        state.localFiles.set(state.expectedVideoName, file);
+        state.localFiles.set(state.expectedVideoName.toLowerCase(), file);
+      }
+      state.localBlobUrls.set(file.name, blobUrl);
+      state.currentVideoBlob = file;
+      state.currentVideoUrl = blobUrl;
+      state.currentRenderProps = Object.assign({}, state.currentRenderProps, {
+        videoFileName: blobUrl,
+      });
+      state.currentSourceLabel = \`\${file.name} (\${meta.width}\u00d7\${meta.height} \u2022 \${shim.formatBytes(file.size)})\`;
+      state.durationWarning = checkDurationMismatch(meta.duration);
+      if (fileHandle) void persistVideoHandle(fileHandle);
+      shim.triggerEditorReload();
+    } catch (err) {
+      URL.revokeObjectURL(blobUrl);
+      shim.notifyBridgeListeners();
+      alert(err.message || String(err));
+    }
+  }
+
+  async function reconnectSavedVideo() {
+    const handle = state.savedHandle;
+    if (!handle) return;
+    try {
+      if (typeof handle.requestPermission === "function") {
+        const perm = await handle.requestPermission({ mode: "read" });
+        if (perm !== "granted") return;
+      }
+      const file = await handle.getFile();
+      await relinkLocalVideo(file, handle);
+    } catch (err) {
+      alert("Could not reconnect saved video: " + (err && err.message ? err.message : String(err)));
+    }
+  }
+
+  function indexWorkdirEntries(fileEntries) {
+    let firstVideoFile = null;
+    for (const { relPath, file } of fileEntries) {
+      const clean = relPath.replace(/^\\/+/, "");
+      state.localFiles.set(clean, file);
+      state.localFiles.set(clean.toLowerCase(), file);
+      if (!firstVideoFile && /\\.(mp4|mov|webm|m4v)$/i.test(clean)) {
+        firstVideoFile = { relPath: clean, file };
+      }
+    }
+    return firstVideoFile;
+  }
+
+  async function resolveWorkdirTranscript(renderProps) {
+    const trFile = shim.getLocalFile("transcript.json");
+    if (trFile) return JSON.parse(await trFile.text());
+    return shim.synthesizeTranscriptFromProps(renderProps);
+  }
+
+  async function loadWorkdirFeedback() {
+    const fbFile = shim.getLocalFile("feedback.json");
+    if (!fbFile) return [];
+    try {
+      const parsed = JSON.parse(await fbFile.text());
+      return Array.isArray(parsed) ? parsed : parsed.comments || [];
+    } catch {
+      return [];
+    }
+  }
+
+  async function loadWorkdirCleanup() {
+    const clFile = shim.getLocalFile("cleanup.json");
+    if (!clFile) return [];
+    try {
+      const parsed = JSON.parse(await clFile.text());
+      return Array.isArray(parsed) ? parsed : parsed.cutlist || [];
+    } catch {
+      return [];
+    }
+  }
+
+  function buildWorkdirLabel(dirName, props, fileSize) {
+    const dur = props.outputDurationSec || (props.spans && props.spans[0] ? props.spans[0].outOut : 0);
+    const w = (props.settings && props.settings.width) || "?";
+    const h = (props.settings && props.settings.height) || "?";
+    const sizePart = fileSize ? \` \u2022 \${shim.formatBytes(fileSize)}\` : "";
+    return \`\${dirName} (\${shim.formatDur(dur)} \u2022 \${w}\u00d7\${h}\${sizePart})\`;
+  }
+
+  async function loadLocalWorkdirFromEntries(dirName, fileEntries, dirHandle, keepExistingVideo) {
+    const prevVideoUrl = keepExistingVideo && shim.isPlayableVideoUrl(state.currentVideoUrl) ? state.currentVideoUrl : "";
+    const prevVideoBlob = keepExistingVideo ? state.currentVideoBlob : null;
+    if (!keepExistingVideo) shim.revokeOldBlobUrls();
+    state.localFiles.clear();
+    state.activeDirHandle = dirHandle || null;
+    state.isEmbeddedProxy = false;
+    state.durationWarning = null;
+
+    const firstVideoFile = indexWorkdirEntries(fileEntries);
+    const propsFile = shim.getLocalFile("render-props.json");
+    if (!propsFile) {
+      if (firstVideoFile) return loadSingleLocalVideo(firstVideoFile.file);
+      shim.notifyBridgeListeners();
+      alert("No render-props.json or video file found in that folder or bundle.");
+      return;
+    }
+
+    const rawProps = JSON.parse(await propsFile.text());
+    const videoRel = rawProps.videoFileName || (firstVideoFile && firstVideoFile.relPath) || "mezzanine.mp4";
+    const videoFile = shim.getLocalFile(videoRel) || (firstVideoFile && firstVideoFile.file) || null;
+
+    state.expectedVideoName = shim.inferExpectedVideoName(rawProps, videoFile ? videoFile.name : videoRel);
+    state.expectedDurationSec = shim.inferExpectedDurationSec(rawProps);
+
+    let activeVideoUrl = "";
+    if (videoFile) {
+      activeVideoUrl = URL.createObjectURL(videoFile);
+      state.localBlobUrls.set(videoRel, activeVideoUrl);
+      state.currentVideoBlob = videoFile;
+    } else if (shim.isPlayableVideoUrl(rawProps.videoFileName)) {
+      activeVideoUrl = rawProps.videoFileName;
+      state.currentVideoBlob = null;
+    } else if (prevVideoUrl) {
+      activeVideoUrl = prevVideoUrl;
+      state.currentVideoBlob = prevVideoBlob;
+    } else {
+      state.currentVideoBlob = null;
+    }
+
+    state.currentVideoUrl = activeVideoUrl;
+    state.currentRenderProps = shim.rewritePropsMediaUrls(rawProps, activeVideoUrl);
+    state.currentWorkdirName = dirName;
+    state.currentSourceLabel = videoFile
+      ? buildWorkdirLabel(dirName, state.currentRenderProps, videoFile.size)
+      : state.expectedVideoName || dirName;
+
+    const ovFile = shim.getLocalFile("overrides.json");
+    state.currentOverrides = shim.normalizeOverrides(ovFile ? JSON.parse(await ovFile.text()) : null);
+    state.currentTranscript = await resolveWorkdirTranscript(state.currentRenderProps);
+    state.currentFeedback = await loadWorkdirFeedback();
+    state.currentCleanup = await loadWorkdirCleanup();
+    void refreshSavedHandleHint();
+    shim.triggerEditorReload();
+  }
+
+  function guessMimeFromPath(name) {
+    const lower = String(name || "").toLowerCase();
+    if (lower.endsWith(".json")) return "application/json";
+    if (lower.endsWith(".png")) return "image/png";
+    if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
+    if (lower.endsWith(".webp")) return "image/webp";
+    if (lower.endsWith(".svg")) return "image/svg+xml";
+    if (lower.endsWith(".gif")) return "image/gif";
+    if (lower.endsWith(".mp4") || lower.endsWith(".m4v")) return "video/mp4";
+    if (lower.endsWith(".webm")) return "video/webm";
+    if (lower.endsWith(".mov")) return "video/quicktime";
+    if (lower.endsWith(".wav")) return "audio/wav";
+    if (lower.endsWith(".mp3")) return "audio/mpeg";
+    return "application/octet-stream";
+  }
+
+  async function extractZipBundleEntries(arrayBuffer) {
+    const bytes = new Uint8Array(arrayBuffer);
+    const view = new DataView(arrayBuffer);
+    const decoder = new TextDecoder();
+    let eocdOffset = -1;
+    const minSearch = Math.max(0, bytes.length - 65557);
+    for (let i = bytes.length - 22; i >= minSearch; i -= 1) {
+      if (view.getUint32(i, true) === 0x06054b50) {
+        eocdOffset = i;
+        break;
+      }
+    }
+    if (eocdOffset < 0) throw new Error("Invalid .clipyk bundle: ZIP central directory not found.");
+    const totalEntries = view.getUint16(eocdOffset + 10, true);
+    const cdOffset = view.getUint32(eocdOffset + 16, true);
+    const entries = [];
+    let cursor = cdOffset;
+    for (let i = 0; i < totalEntries; i += 1) {
+      if (view.getUint32(cursor, true) !== 0x02014b50) break;
+      const method = view.getUint16(cursor + 10, true);
+      const compSize = view.getUint32(cursor + 20, true);
+      const nameLen = view.getUint16(cursor + 28, true);
+      const extraLen = view.getUint16(cursor + 30, true);
+      const commentLen = view.getUint16(cursor + 32, true);
+      const localOffset = view.getUint32(cursor + 42, true);
+      const rawName = decoder.decode(bytes.subarray(cursor + 46, cursor + 46 + nameLen));
+      cursor += 46 + nameLen + extraLen + commentLen;
+      if (rawName.endsWith("/") || rawName.includes("..")) continue;
+      const localNameLen = view.getUint16(localOffset + 26, true);
+      const localExtraLen = view.getUint16(localOffset + 28, true);
+      const dataStart = localOffset + 30 + localNameLen + localExtraLen;
+      const compressed = bytes.subarray(dataStart, dataStart + compSize);
+      let rawData;
+      if (method === 0) {
+        rawData = compressed;
+      } else if (method === 8) {
+        rawData = await shim.inflateRawBytes(compressed);
+      } else {
+        continue;
+      }
+      const cleanName = rawName.replace(/^\\/+/, "");
+      const mime = guessMimeFromPath(cleanName);
+      entries.push({
+        relPath: cleanName,
+        file: new File([rawData], cleanName.split("/").pop() || cleanName, { type: mime }),
+      });
+    }
+    return entries;
+  }
+
+  async function openBundleFile(file) {
+    try {
+      const entries = await extractZipBundleEntries(await file.arrayBuffer());
+      const name = file.name.replace(/\\.(clipyk|zip)$/i, "") || "bundle";
+      await loadLocalWorkdirFromEntries(name, entries, null, true);
+    } catch (err) {
+      alert("Could not open .clipyk bundle: " + (err && err.message ? err.message : String(err)));
+    }
+  }
+
+  async function openPropsFile(file) {
+    try {
+      const parsed = JSON.parse(await file.text());
+      if (parsed && typeof parsed === "object" && !parsed.spans && (parsed.cuts || parsed.scenes || parsed.captions)) {
+        state.currentOverrides = shim.normalizeOverrides(parsed);
+        shim.triggerEditorReload();
+        return;
+      }
+      state.expectedVideoName = shim.inferExpectedVideoName(parsed, state.expectedVideoName);
+      state.expectedDurationSec = shim.inferExpectedDurationSec(parsed);
+      state.durationWarning = null;
+      state.currentRenderProps = shim.rewritePropsMediaUrls(parsed, state.currentVideoUrl);
+      if (!state.currentTranscript) {
+        state.currentTranscript = shim.synthesizeTranscriptFromProps(state.currentRenderProps);
+      }
+      void refreshSavedHandleHint();
+      shim.triggerEditorReload();
+    } catch (e) {
+      alert("Invalid JSON file: " + (e && e.message ? e.message : String(e)));
+    }
+  }
+
+  async function readDirectoryHandleRecursive(dirHandle, prefix = "") {
+    const entries = [];
+    for await (const [name, handle] of dirHandle.entries()) {
+      const rel = prefix ? \`\${prefix}/\${name}\` : name;
+      if (handle.kind === "file") {
+        entries.push({ relPath: rel, file: await handle.getFile() });
+      } else if (handle.kind === "directory" && !name.startsWith(".")) {
+        entries.push(...(await readDirectoryHandleRecursive(handle, rel)));
+      }
+    }
+    return entries;
+  }
+
+  async function autoFlushUnsavedEdits() {
+    const saveBtn = document.querySelector('[data-testid="standalone-save-button"]');
+    if (saveBtn && !saveBtn.disabled) {
+      saveBtn.click();
+      await new Promise((r) => setTimeout(r, 150));
+    }
+  }
+
+  function openJsonExportModal(payload, copiedOk) {
+    const existing = document.getElementById("clipyk-json-modal");
+    if (existing) existing.remove();
+    const prevFocus = document.activeElement;
+    const overlay = document.createElement("div");
+    overlay.id = "clipyk-json-modal";
+    overlay.setAttribute("role", "dialog");
+    overlay.setAttribute("aria-modal", "true");
+    overlay.style.cssText =
+      "position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,0.72);display:flex;align-items:center;justify-content:center;padding:16px;font-family:system-ui,-apple-system,sans-serif;";
+    overlay.innerHTML = \`
+      <div style="background:#15151b;border:1px solid #3f3f46;border-radius:10px;width:min(680px,95vw);max-height:85vh;display:flex;flex-direction:column;padding:16px;gap:10px;color:#f4f4f5;box-shadow:0 20px 50px rgba(0,0,0,0.6);">
+        <div style="display:flex;align-items:center;justify-content:space-between;">
+          <strong style="font-size:13px;">\${copiedOk ? "Copied edits JSON to clipboard" : "Export edits for AI agent or local FFmpeg render"}</strong>
+          <button id="clipyk-modal-close" type="button" style="cursor:pointer;background:#27272a;border:1px solid #3f3f46;color:#e4e4e7;padding:4px 10px;border-radius:6px;font-size:12px;">Close</button>
+        </div>
+        <textarea id="clipyk-modal-ta" readonly style="width:100%;height:340px;background:#0b0b0e;color:#a7f3d0;border:1px solid #27272a;border-radius:6px;padding:10px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;resize:vertical;box-sizing:border-box;"></textarea>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span style="font-size:11px;color:#a1a1aa;">Paste into chat for your agent, or drop <code>overrides.json</code> in your workdir and run <code>clipyk</code></span>
+          <div style="display:flex;gap:8px;">
+            <button id="clipyk-modal-select" type="button" style="cursor:pointer;background:#2563eb;border:none;color:#fff;padding:6px 12px;border-radius:6px;font-size:12px;font-weight:600;">Copy All</button>
+            <button id="clipyk-modal-dl" type="button" style="cursor:pointer;background:#059669;border:none;color:#fff;padding:6px 12px;border-radius:6px;font-size:12px;font-weight:600;">Download overrides.json</button>
+          </div>
+        </div>
+      </div>
+    \`;
+    const close = () => {
+      document.removeEventListener("keydown", onKey);
+      overlay.remove();
+      if (prevFocus && typeof prevFocus.focus === "function") prevFocus.focus();
+    };
+    const onKey = (ev) => {
+      if (ev.key === "Escape") {
+        ev.preventDefault();
+        close();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    document.body.appendChild(overlay);
+    const ta = document.getElementById("clipyk-modal-ta");
+    ta.value = payload;
+    ta.focus();
+    ta.select();
+    document.getElementById("clipyk-modal-close").onclick = close;
+    overlay.addEventListener("click", (ev) => {
+      if (ev.target === overlay) close();
+    });
+    document.getElementById("clipyk-modal-select").onclick = async () => {
+      ta.focus();
+      ta.select();
+      const ok = await copyTextRobust(payload);
+      const btn = document.getElementById("clipyk-modal-select");
+      if (btn && ok) {
+        btn.textContent = "Copied!";
+        setTimeout(() => {
+          btn.textContent = "Copy All";
+        }, 1600);
+      }
+    };
+    document.getElementById("clipyk-modal-dl").onclick = () => void window.__clipykDownloadOverrides();
+  }
+
+  async function tryClipboardApi(text) {
+    if (!navigator.clipboard || typeof navigator.clipboard.writeText !== "function") return false;
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function tryExecCommandCopy(text) {
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.cssText = "position:fixed;top:-9999px;left:-9999px;opacity:0;";
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      const ok = document.execCommand("copy");
+      ta.remove();
+      return Boolean(ok);
+    } catch {
+      return false;
+    }
+  }
+
+  async function copyTextRobust(text) {
+    return (await tryClipboardApi(text)) || tryExecCommandCopy(text);
+  }
+
+  function ensureWorkdirFallbackInput() {
+    let input = document.getElementById("clipyk-workdir-fallback");
+    if (input) return input;
+    input = document.createElement("input");
+    input.id = "clipyk-workdir-fallback";
+    input.type = "file";
+    input.setAttribute("webkitdirectory", "");
+    input.setAttribute("directory", "");
+    input.multiple = true;
+    input.style.display = "none";
+    input.addEventListener("change", async (ev) => {
+      const files = Array.from(ev.target.files || []);
+      if (!files.length) return;
+      const rootName = (files[0].webkitRelativePath || "workdir").split("/")[0];
+      const entries = files.map((file) => {
+        const parts = (file.webkitRelativePath || file.name).split("/");
+        return { relPath: parts.length > 1 ? parts.slice(1).join("/") : file.name, file };
+      });
+      await loadLocalWorkdirFromEntries(rootName, entries, null, false);
+      ev.target.value = "";
+    });
+    document.body.appendChild(input);
+    return input;
+  }
+
+  async function handleOpenWorkdirClick() {
+    if (typeof window.showDirectoryPicker === "function") {
+      try {
+        const dirHandle = await window.showDirectoryPicker({ mode: "readwrite" });
+        const entries = await readDirectoryHandleRecursive(dirHandle);
+        await loadLocalWorkdirFromEntries(dirHandle.name, entries, dirHandle, false);
+        return;
+      } catch (err) {
+        if (err && err.name === "AbortError") return;
+      }
+    }
+    ensureWorkdirFallbackInput().click();
+  }
+
+  async function openExportModal() {
+    await autoFlushUnsavedEdits();
+    const payload = JSON.stringify({ overrides: state.currentOverrides, feedback: state.currentFeedback }, null, 2);
+    openJsonExportModal(payload, false);
+  }
+
+  async function copyEditsJson() {
+    await autoFlushUnsavedEdits();
+    const payload = JSON.stringify({ overrides: state.currentOverrides, feedback: state.currentFeedback }, null, 2);
+    const ok = await copyTextRobust(payload);
+    if (!ok) openJsonExportModal(payload, false);
+    return ok;
+  }
+
+  async function downloadOverrides() {
+    await autoFlushUnsavedEdits();
+    const blob = new Blob([JSON.stringify(state.currentOverrides, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "overrides.json";
+    a.click();
+  }
+
+  window.__clipykOpenExportModal = openExportModal;
+  window.__clipykDownloadOverrides = downloadOverrides;
+
+  window.__clipykStandaloneBridge = {
+    getStatus: shim.getStatusSnapshot,
+    subscribe: shim.subscribeBridge,
+    linkVideoFile: (file) => relinkLocalVideo(file),
+    openNewVideoFile: (file) => loadSingleLocalVideo(file),
+    openWorkdirPicker: handleOpenWorkdirClick,
+    openBundleFile,
+    openPropsFile,
+    reconnectSavedVideo,
+    openExportModal,
+    downloadOverrides,
+    copyEditsJson,
+    dismissDurationWarning: () => {
+      state.durationWarning = null;
+      shim.notifyBridgeListeners();
+    },
+  };
+
+  window.addEventListener("dragover", (e) => {
+    if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes("Files")) {
+      e.preventDefault();
+    }
+  });
+
+  window.addEventListener("drop", (e) => {
+    if (e.defaultPrevented) return;
+    const files = e.dataTransfer && e.dataTransfer.files ? Array.from(e.dataTransfer.files) : [];
+    if (!files.length) return;
+    e.preventDefault();
+    const file = files[0];
+    if (/\\.(clipyk|zip)$/i.test(file.name)) {
+      void openBundleFile(file);
+    } else if (/\\.json$/i.test(file.name)) {
+      void openPropsFile(file);
+    } else if ((file.type && file.type.startsWith("video/")) || /\\.(mp4|mov|webm|m4v)$/i.test(file.name)) {
+      void relinkLocalVideo(file);
+    }
+  });
+
+  if (shim.readyPromise) {
+    void shim.readyPromise.then(() => refreshSavedHandleHint());
+  } else {
+    void refreshSavedHandleHint();
+  }
+})();
+`;

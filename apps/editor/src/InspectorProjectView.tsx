@@ -33,6 +33,7 @@ import {
   LutSpaceTabs,
 } from "./InspectorLutControls";
 import { FontCombobox } from "./FontCombobox";
+import { isStandaloneMode } from "./standaloneMode";
 import {
   button,
   label,
@@ -347,7 +348,9 @@ const ProjectColorGradeSection: React.FC<{
           <LutSelectOptions items={visibleLuts} prefix="lut:" />
         </select>
         <LutSpaceTabs items={lutMenu.items} value={spaceFilter} onChange={setSpaceFilter} />
-        <LutImportButton edits={edits} onLutMenuChange={onLutMenuChange} />
+        {isStandaloneMode() ? null : (
+          <LutImportButton edits={edits} onLutMenuChange={onLutMenuChange} />
+        )}
         <ProjectColorGradeExtras
           eff={eff}
           visibleLuts={visibleLuts}

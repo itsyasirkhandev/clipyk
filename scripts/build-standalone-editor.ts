@@ -13,10 +13,15 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { parseArgs as parseCliArgs } from "node:util";
 import { emptyOverrideDoc } from "../packages/core/src/overrides-doc-schema";
+import { isEditorDistStale } from "./editor-freshness";
+import {
+  buildHostedEditorUrl,
+  DEFAULT_HOSTED_EDITOR_URL,
+  type HostedPlanPayload,
+} from "./standalone-plan-codec";
 import { SHIM_LOCAL_IO_JS } from "./standalone-shim-local-io";
 import { SHIM_ROUTES_JS } from "./standalone-shim-routes";
 import { SHIM_STATE_JS } from "./standalone-shim-state";
-import { isEditorDistStale } from "./editor-freshness";
 
 interface CliOpts {
   workdir: string | null;
@@ -24,6 +29,10 @@ interface CliOpts {
   embedVideo: boolean;
   compact: boolean;
   noBuild: boolean;
+  videoUrl: string | null;
+  hostedUrl: boolean;
+  hostedBase: string;
+  maxEmbedMb: number;
 }
 
 interface CaptionWordLike {
@@ -34,6 +43,10 @@ interface CaptionWordLike {
 
 interface CaptionLineLike {
   words?: CaptionWordLike[];
+}
+
+interface SpanLike {
+  srcOut?: number;
 }
 
 const BLOB_URL_SHIM_JS = `(function () {
@@ -64,34 +77,15 @@ const BLOB_URL_SHIM_JS = `(function () {
 })();`;
 
 const DEFAULT_OUT = "apps/editor/dist/clipyk-standalone.html";
+const DEFAULT_MAX_EMBED_MB = 11;
 
-const DOCK_CSS = `
+const SHELL_CSS = `
 html, body { height: 100%; margin: 0; padding: 0; overflow: hidden; }
 body { display: flex; flex-direction: column; background: #0B0B0E; }
-#clipyk-local-stream-bar {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 5px 12px;
-  background: #111116;
-  border-bottom: 1px solid #26262f;
-  color: #e4e4e7;
-  font-family: system-ui, -apple-system, sans-serif;
-  font-size: 12px;
-  z-index: 20;
-}
-#clipyk-local-stream-bar .clipyk-bar-group {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
 #root {
   flex: 1 1 0;
   min-height: 0;
-  height: auto !important;
+  height: 100%;
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -103,6 +97,12 @@ body { display: flex; flex-direction: column; background: #0B0B0E; }
 }
 `;
 
+function parseMaxEmbedMb(raw: string | undefined): number {
+  if (!raw) return DEFAULT_MAX_EMBED_MB;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_MAX_EMBED_MB;
+}
+
 function parseArgs(argv: readonly string[]): CliOpts {
   const { values } = parseCliArgs({
     args: [...argv],
@@ -112,6 +112,10 @@ function parseArgs(argv: readonly string[]): CliOpts {
       "embed-video": { type: "boolean", default: false },
       compact: { type: "boolean", default: false },
       "no-build": { type: "boolean", default: false },
+      "video-url": { type: "string" },
+      "hosted-url": { type: "boolean", default: false },
+      "hosted-base": { type: "string", default: DEFAULT_HOSTED_EDITOR_URL },
+      "max-embed-mb": { type: "string" },
     },
   });
   return {
@@ -120,6 +124,10 @@ function parseArgs(argv: readonly string[]): CliOpts {
     embedVideo: values["embed-video"],
     compact: values.compact,
     noBuild: values["no-build"],
+    videoUrl: values["video-url"]?.trim() || null,
+    hostedUrl: values["hosted-url"],
+    hostedBase: values["hosted-base"]?.trim() || DEFAULT_HOSTED_EDITOR_URL,
+    maxEmbedMb: parseMaxEmbedMb(values["max-embed-mb"]),
   };
 }
 
@@ -135,7 +143,7 @@ function listJpgFiles(dir: string): string[] {
     .toSorted();
 }
 
-function compressWallpaperPreview(src: string, dst: string): Buffer {
+function compressWallpaperPreview(src: string, dst: string, fallbackThumbPath: string): Buffer {
   try {
     execFileSync(
       "ffmpeg",
@@ -144,7 +152,7 @@ function compressWallpaperPreview(src: string, dst: string): Buffer {
     );
     return readFileSync(dst);
   } catch {
-    return readFileSync(src);
+    return readFileSync(existsSync(fallbackThumbPath) ? fallbackThumbPath : src);
   }
 }
 
@@ -155,11 +163,19 @@ function encodeWallpaperThumbs(thumbsDir: string, map: Record<string, string>): 
   }
 }
 
-function encodeWallpaperImages(imagesDir: string, map: Record<string, string>): void {
+function encodeWallpaperImages(
+  imagesDir: string,
+  thumbsDir: string,
+  map: Record<string, string>,
+): void {
   const tmp = mkdtempSync(join(tmpdir(), "clipyk-wp-"));
   try {
     for (const name of listJpgFiles(imagesDir)) {
-      const bytes = compressWallpaperPreview(join(imagesDir, name), join(tmp, name));
+      const bytes = compressWallpaperPreview(
+        join(imagesDir, name),
+        join(tmp, name),
+        join(thumbsDir, name),
+      );
       map[`/wallpapers/images/${name}`] = `data:image/jpeg;base64,${bytes.toString("base64")}`;
     }
   } finally {
@@ -173,7 +189,7 @@ function encodeWallpapers(publicDir: string): Record<string, string> {
   const imagesDir = join(publicDir, "wallpapers", "images");
   if (!existsSync(thumbsDir) || !existsSync(imagesDir)) return map;
   encodeWallpaperThumbs(thumbsDir, map);
-  encodeWallpaperImages(imagesDir, map);
+  encodeWallpaperImages(imagesDir, thumbsDir, map);
   return map;
 }
 
@@ -245,20 +261,55 @@ function synthesizeTranscript(renderProps: Record<string, unknown> | null): unkn
   return words.length > 0 ? { language: "en", words } : null;
 }
 
+function readSpanSrcOut(sp: SpanLike): number {
+  return typeof sp.srcOut === "number" ? sp.srcOut : 0;
+}
+
+function inferExpectedDurationSec(renderProps: Record<string, unknown> | null): number | null {
+  if (!renderProps) return null;
+  const spans = Array.isArray(renderProps.spans) ? (renderProps.spans as SpanLike[]) : [];
+  const maxSrcOut = spans.reduce((best, sp) => Math.max(best, readSpanSrcOut(sp)), 0);
+  if (maxSrcOut > 0) return maxSrcOut;
+  const outDur = renderProps.outputDurationSec;
+  return typeof outDur === "number" && outDur > 0 ? outDur : null;
+}
+
+function inferExpectedVideoName(renderProps: Record<string, unknown> | null): string | null {
+  const raw = renderProps?.videoFileName;
+  if (typeof raw !== "string" || !raw.trim() || /^(?:https?|blob|data):/i.test(raw)) return null;
+  return basename(raw);
+}
+
 function loadEmbeddedVideo(
   workdir: string,
   renderProps: Record<string, unknown> | null,
   embedVideo: boolean,
   compact: boolean,
+  maxEmbedBytes: number,
 ): string {
   const videoName = embedVideo ? renderProps?.videoFileName : null;
   if (typeof videoName !== "string") return "";
   const videoPath = join(workdir, videoName);
-  return existsSync(videoPath) ? transcodePreviewProxy(videoPath, compact) : "";
+  if (!existsSync(videoPath)) return "";
+  const b64 = transcodePreviewProxy(videoPath, compact);
+  if (Buffer.byteLength(b64, "utf8") > maxEmbedBytes) {
+    console.warn(
+      `[clipyk] Skipping --embed-video: encoded preview (${(Buffer.byteLength(b64, "utf8") / 1024 / 1024).toFixed(1)} MB) would exceed the ${(maxEmbedBytes / 1024 / 1024).toFixed(1)} MB HTML budget. Users can link their original Full-HD video directly in the editor.`,
+    );
+    return "";
+  }
+  return b64;
 }
 
-function formatSourceLabel(name: string, hasEmbeddedVideo: boolean): string {
-  return hasEmbeddedVideo ? `${name} (preview proxy)` : name;
+function formatSourceLabel(
+  name: string,
+  hasEmbeddedVideo: boolean,
+  hasRemoteVideo: boolean,
+  expectedVideoName: string | null,
+): string {
+  if (hasRemoteVideo) return `${name} (remote HD)`;
+  if (hasEmbeddedVideo) return `${name} (preview proxy)`;
+  return expectedVideoName ? `${name} • ${expectedVideoName}` : name;
 }
 
 const SIDE_IMAGE_MIME: Record<string, string> = {
@@ -270,62 +321,118 @@ const SIDE_IMAGE_MIME: Record<string, string> = {
   ".gif": "image/gif",
   ".mp4": "video/mp4",
   ".webm": "video/webm",
+  ".wav": "audio/wav",
+  ".mp3": "audio/mpeg",
+  ".m4a": "audio/mp4",
 };
 
-function encodeSideImageEntry(dir: string, name: string): string | null {
-  const mime = SIDE_IMAGE_MIME[name.slice(name.lastIndexOf(".")).toLowerCase()];
+function encodeMediaEntry(dir: string, name: string, maxBytes: number): string | null {
+  const dot = name.lastIndexOf(".");
+  if (dot < 0) return null;
+  const mime = SIDE_IMAGE_MIME[name.slice(dot).toLowerCase()];
   if (!mime) return null;
   const buf = readFileSync(join(dir, name));
-  return buf.byteLength <= 5 * 1024 * 1024 ? `data:${mime};base64,${buf.toString("base64")}` : null;
+  return buf.byteLength <= maxBytes ? `data:${mime};base64,${buf.toString("base64")}` : null;
 }
 
-function loadWorkdirMediaAssets(workdir: string): Record<string, string> {
-  const dir = join(workdir, "side-images");
-  if (!existsSync(dir)) return {};
-  const assets: Record<string, string> = {};
+function loadWorkdirSubdirAssets(
+  workdir: string,
+  subdir: string,
+  maxBytes: number,
+  assets: Record<string, string>,
+): void {
+  const dir = join(workdir, subdir);
+  if (!existsSync(dir)) return;
   for (const name of readdirSync(dir)) {
-    const dataUrl = encodeSideImageEntry(dir, name);
+    const dataUrl = encodeMediaEntry(dir, name, maxBytes);
     if (dataUrl) {
-      assets[`side-images/${name}`] = dataUrl;
+      assets[`${subdir}/${name}`] = dataUrl;
       assets[name] = dataUrl;
     }
   }
+}
+
+function loadWorkdirMediaAssets(workdir: string): Record<string, string> {
+  const assets: Record<string, string> = {};
+  loadWorkdirSubdirAssets(workdir, "side-images", 5 * 1024 * 1024, assets);
+  loadWorkdirSubdirAssets(workdir, "sfx", 2 * 1024 * 1024, assets);
   return assets;
 }
 
 function loadWorkdirFeedback(workdir: string): unknown[] {
-  const doc = readJsonIfExists<{ comments?: unknown[] }>(join(workdir, "feedback.json"));
+  const doc = readJsonIfExists<{ comments?: unknown[] } | unknown[]>(
+    join(workdir, "feedback.json"),
+  );
+  if (Array.isArray(doc)) return doc;
   return Array.isArray(doc?.comments) ? doc.comments : [];
+}
+
+function loadWorkdirCleanup(workdir: string): unknown[] {
+  const doc = readJsonIfExists<{ cutlist?: unknown[] } | unknown[]>(join(workdir, "cleanup.json"));
+  if (Array.isArray(doc)) return doc;
+  return Array.isArray(doc?.cutlist) ? doc.cutlist : [];
 }
 
 function emptyInitialProject() {
   return {
     workdirName: "standalone",
-    sourceLabel: "Open a local video or workdir",
-    renderProps: null,
+    sourceLabel: "",
+    expectedVideoName: null as string | null,
+    expectedDurationSec: null as number | null,
+    renderProps: null as Record<string, unknown> | null,
     overrides: emptyOverrideDoc(),
-    transcript: null,
+    transcript: null as unknown,
     feedback: [] as unknown[],
+    cleanup: [] as unknown[],
     mediaAssets: {} as Record<string, string>,
     videoBase64: "",
   };
 }
 
-function loadInitialProject(workdir: string | null, embedVideo: boolean, compact: boolean) {
-  if (!workdir) return emptyInitialProject();
-  const renderProps = readJsonIfExists<Record<string, unknown>>(join(workdir, "render-props.json"));
-  const videoBase64 = loadEmbeddedVideo(workdir, renderProps, embedVideo, compact);
-  const name = basename(workdir);
+function hasRemoteVideoUrl(renderProps: Record<string, unknown> | null): boolean {
+  return Boolean(
+    renderProps &&
+    typeof renderProps.videoFileName === "string" &&
+    /^https?:\/\//i.test(renderProps.videoFileName),
+  );
+}
+
+function resolveWorkdirVideoBase64(
+  opts: CliOpts,
+  rawProps: Record<string, unknown> | null,
+  shellOverheadBytes: number,
+): string {
+  if (!opts.workdir || opts.videoUrl) return "";
+  const budget = Math.max(0, Math.floor(opts.maxEmbedMb * 1024 * 1024) - shellOverheadBytes);
+  return loadEmbeddedVideo(opts.workdir, rawProps, opts.embedVideo, opts.compact, budget);
+}
+
+function loadInitialProject(opts: CliOpts, shellOverheadBytes: number) {
+  if (!opts.workdir) return emptyInitialProject();
+  const rawProps = readJsonIfExists<Record<string, unknown>>(
+    join(opts.workdir, "render-props.json"),
+  );
+  const expectedVideoName = inferExpectedVideoName(rawProps);
+  const expectedDurationSec = inferExpectedDurationSec(rawProps);
+  const renderProps =
+    rawProps && opts.videoUrl ? { ...rawProps, videoFileName: opts.videoUrl } : rawProps;
+  const videoBase64 = resolveWorkdirVideoBase64(opts, rawProps, shellOverheadBytes);
+  const name = basename(opts.workdir);
+  const hasRemoteVideo = hasRemoteVideoUrl(renderProps);
   return {
     workdirName: name,
-    sourceLabel: formatSourceLabel(name, Boolean(videoBase64)),
+    sourceLabel: formatSourceLabel(name, Boolean(videoBase64), hasRemoteVideo, expectedVideoName),
+    expectedVideoName,
+    expectedDurationSec,
     renderProps,
-    overrides: readJsonIfExists<unknown>(join(workdir, "overrides.json")) ?? emptyOverrideDoc(),
+    overrides:
+      readJsonIfExists<unknown>(join(opts.workdir, "overrides.json")) ?? emptyOverrideDoc(),
     transcript:
-      readJsonIfExists<unknown>(join(workdir, "transcript.json")) ??
+      readJsonIfExists<unknown>(join(opts.workdir, "transcript.json")) ??
       synthesizeTranscript(renderProps),
-    feedback: loadWorkdirFeedback(workdir),
-    mediaAssets: loadWorkdirMediaAssets(workdir),
+    feedback: loadWorkdirFeedback(opts.workdir),
+    cleanup: loadWorkdirCleanup(opts.workdir),
+    mediaAssets: loadWorkdirMediaAssets(opts.workdir),
     videoBase64,
   };
 }
@@ -354,9 +461,52 @@ function ensureEditorDist(repoRoot: string, distAssets: string, noBuild: boolean
   }
 }
 
+function printHostedUrlForProject(
+  opts: CliOpts,
+  initial: ReturnType<typeof loadInitialProject>,
+): void {
+  if (!initial.renderProps) {
+    throw new Error("--hosted-url requires --workdir with a render-props.json file.");
+  }
+  const hasSideImages = Object.keys(initial.mediaAssets).length > 0;
+  if (hasSideImages) {
+    console.warn(
+      "[clipyk] Note: local side-images/sfx are not embedded inside #p= URL hashes. For projects with custom media assets, pack a .clipyk bundle (`ve pack <workdir>`) or use the single-file Canvas HTML.",
+    );
+  }
+  const payload: HostedPlanPayload = {
+    v: 1,
+    workdirName: initial.workdirName,
+    renderProps: initial.renderProps,
+    overrides: initial.overrides,
+    feedback: initial.feedback,
+    cleanup: initial.cleanup,
+    expectedVideoName: initial.expectedVideoName,
+    expectedDurationSec: initial.expectedDurationSec,
+    videoUrl: opts.videoUrl,
+  };
+  const { url, hashBytes, exceedsRecommendedLimit } = buildHostedEditorUrl(
+    payload,
+    opts.hostedBase,
+  );
+  if (exceedsRecommendedLimit) {
+    console.warn(
+      `[clipyk] Hosted URL hash is ${(hashBytes / 1024).toFixed(1)} KB (larger than recommended). Consider using \`ve pack\` (.clipyk) + hosted editor instead.`,
+    );
+  }
+  console.log(url);
+}
+
 function main() {
   const opts = parseArgs(process.argv.slice(2));
   const repoRoot = resolve(import.meta.dirname, "..");
+
+  if (opts.hostedUrl) {
+    const initial = loadInitialProject(opts, 0);
+    printHostedUrlForProject(opts, initial);
+    return;
+  }
+
   const distAssets = join(repoRoot, "apps", "editor", "dist", "assets");
   ensureEditorDist(repoRoot, distAssets, opts.noBuild);
 
@@ -369,8 +519,14 @@ function main() {
     "<\\/script>",
   );
   const shimJs = loadShimBundle();
-  const initial = loadInitialProject(opts.workdir, opts.embedVideo, opts.compact);
   const wallpapers = encodeWallpapers(join(repoRoot, "apps", "editor", "public"));
+  const shellOverheadBytes =
+    Buffer.byteLength(cssText, "utf8") +
+    Buffer.byteLength(jsText, "utf8") +
+    Buffer.byteLength(shimJs, "utf8") +
+    Buffer.byteLength(JSON.stringify(wallpapers), "utf8") +
+    128 * 1024;
+  const initial = loadInitialProject(opts, shellOverheadBytes);
   const bootstrapJson = JSON.stringify({
     ...initial,
     wallpapers,
@@ -383,8 +539,8 @@ function main() {
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" href="data:," />
-    <title>clipyk Local-Stream Web Editor</title>
-    <style>${cssText}\n${DOCK_CSS}</style>
+    <title>clipyk Web Editor</title>
+    <style>${cssText}\n${SHELL_CSS}</style>
     <script>${BLOB_URL_SHIM_JS}</script>
     <script>window.__CLIPYK_STANDALONE__ = ${bootstrapJson};</script>
     <script>${shimJs}</script>

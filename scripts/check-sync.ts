@@ -177,6 +177,39 @@ function checkStandaloneRoutesParity(): SyncIssue[] {
     }));
 }
 
+function extractStandaloneBridgeMethods(source: string): string[] {
+  const match = /export interface StandaloneBridge\s*\{([\s\S]*?)\n\}/.exec(source);
+  if (!match?.[1]) return [];
+  return [...match[1].matchAll(/^\s*readonly\s+([A-Za-z0-9_]+)\s*:/gm)]
+    .map((m) => m[1] ?? "")
+    .filter(Boolean);
+}
+
+function checkStandaloneBridgeParity(): SyncIssue[] {
+  const modeSrc = readRepoFile("apps/editor/src/standaloneMode.ts");
+  const ioSrc = readRepoFile("scripts/standalone-shim-local-io.ts");
+  const methods = extractStandaloneBridgeMethods(modeSrc);
+  if (methods.length === 0) {
+    return [
+      {
+        kind: "error",
+        area: "standalone-bridge-sync",
+        message: "Could not parse StandaloneBridge methods from apps/editor/src/standaloneMode.ts.",
+      },
+    ];
+  }
+  const bridgeBlock = /__clipykStandaloneBridge\s*=\s*\{([\s\S]*?)\};/.exec(ioSrc)?.[1] ?? "";
+  return methods
+    .filter((name) => !new RegExp(`\\b${escapeRegExp(name)}\\b`).test(bridgeBlock))
+    .map((name) => ({
+      kind: "error" as const,
+      area: "standalone-bridge-sync",
+      message:
+        `StandaloneBridge method "${name}" (apps/editor/src/standaloneMode.ts) is missing from ` +
+        `window.__clipykStandaloneBridge in scripts/standalone-shim-local-io.ts.`,
+    }));
+}
+
 const WORKFLOW_SYNC_PAIRS: ReadonlyArray<readonly [string, string]> = [
   ["docs/agent-workflow.md", ".agents/skills/produce-video/references/agent-workflow.md"],
 ];
@@ -277,6 +310,7 @@ function main(): void {
     ...checkCliDocsSync(),
     ...checkSceneParity(),
     ...checkStandaloneRoutesParity(),
+    ...checkStandaloneBridgeParity(),
     ...checkAgentWorkflowSync(),
     ...checkEditorDistFreshness(),
     ...diffIssues,
