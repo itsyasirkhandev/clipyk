@@ -17,6 +17,7 @@ import {
 } from "./renderStatus";
 import { migrateLoadedDoc, renderLossNotices, vanishedCaptionEdits } from "./captionAnchors";
 import { anchored, reportCaptionMigrationLoss, type RawRenderProps } from "./appTypes";
+import { isStandaloneMode } from "./standaloneMode";
 import type { AppBaseState } from "./useAppBaseState";
 
 interface RawTranscriptBody {
@@ -346,7 +347,9 @@ async function runLoadProduction(b: AppBaseState, beginRenderPoll: () => void): 
     return;
   }
   const { prevWorkdir, nextWorkdir } = applyLoadedProjectBody(b, body);
-  await resumeProjectRenderStatus(b, prevWorkdir, nextWorkdir, beginRenderPoll);
+  if (!isStandaloneMode()) {
+    await resumeProjectRenderStatus(b, prevWorkdir, nextWorkdir, beginRenderPoll);
+  }
 }
 
 function syncPlayerPlayback(player: PlayerRef, nextPlaying: boolean, wasPlaying: boolean): void {

@@ -123,7 +123,7 @@ Present **all 5 agent-applicable Extras categories** from `produce-wizard-option
    - Shrink output under a platform or byte cap (`--shrink`: `discord`, `whatsapp`, `email`, `gif-discord`, or custom like `10MB`)
    - Credit the tool with a small "made with clipyk" (`--watermark`)
 6. **Launch / Delivery Mode** *(matching `REVIEW_OPTIONS`)*:
-   - `Review the cut first` — preview plan / standalone interactive web editor before rendering (`--plan-only` + `bun run build:standalone --workdir <workdir> -o editor.html`; omit `--embed-video` for large >100 MB videos so users stream the local file from disk instead of bloating the HTML)
+   - `Review the cut first` — preview plan / standalone interactive web editor before rendering (`--plan-only` + `bun run build:standalone --workdir <workdir> -o editor.html`; omit `--embed-video` so HTML stays ~2 MB under Gemini Canvas's 12 MB limit and users relink their original Full-HD video with 1 click while keeping all agent edits; pass `--video-url <https://...>` for zero-click remote HD streaming, or `--hosted-url` for a compressed `editor.html#p=...` link on GitHub Pages)
    - `Render now` — straight to a finished MP4 file **[default for chat]**
 
 ### Stage 3 — Follow-Up Prompts (Only for Extras Selected in Stage 2)

@@ -6,6 +6,8 @@ import { useAppController, type AppState, type LiveProduction } from "./useAppCo
 import { AppModals, AppTopBar } from "./AppTopBarAndModals";
 import { AppBanners } from "./AppBanners";
 import { AppMainRow } from "./AppWorkspace";
+import { StandaloneEmptyScreen } from "./StandaloneChrome";
+import { isStandaloneMode } from "./standaloneMode";
 import { shell, stateScreen } from "./appStyles";
 
 function mapOutputSecToSource(
@@ -52,7 +54,11 @@ const AppLoadingScreen: React.FC<{
 }> = ({ showPicker, recentProjects, openProject }) => (
   <div style={shell}>
     {showPicker ? (
-      <ProjectPicker recent={recentProjects} required onOpen={openProject} onClose={() => {}} />
+      isStandaloneMode() ? (
+        <StandaloneEmptyScreen />
+      ) : (
+        <ProjectPicker recent={recentProjects} required onOpen={openProject} onClose={() => {}} />
+      )
     ) : (
       <main style={stateScreen} role="status" aria-live="polite">
         <span className="clipyk-spin" aria-hidden />
@@ -62,20 +68,28 @@ const AppLoadingScreen: React.FC<{
   </div>
 );
 
-function resolveOverlayTimelineProps(s: AppState) {
+function resolveTimelineCallbacks(s: AppState) {
+  const standalone = isStandaloneMode();
+  const onRevived = standalone ? undefined : s.retranscribeRange;
   if (s.overlayPlan.words === null) {
-    return { overlayMarkers: null, onAddOverlayAt: undefined, onFindOverlayMatches: undefined };
+    return {
+      onRevived,
+      overlayMarkers: null,
+      onAddOverlayAt: undefined,
+      onFindOverlayMatches: undefined,
+    };
   }
   return {
+    onRevived,
     overlayMarkers: s.overlayMarkers,
     onAddOverlayAt: s.addOverlayAt,
-    onFindOverlayMatches: s.findOverlayMatches,
+    onFindOverlayMatches: standalone ? undefined : s.findOverlayMatches,
   };
 }
 
 const AppTimeline: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, live }) => {
   const spans = live.spans ?? [];
-  const overlayProps = resolveOverlayTimelineProps(s);
+  const cb = resolveTimelineCallbacks(s);
   return (
     <Timeline
       cues={live.sceneCues}
@@ -89,7 +103,7 @@ const AppTimeline: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, live 
       onSelect={s.selectScene}
       edits={s.edits}
       cueClock={s.cueClock}
-      onRevived={s.retranscribeRange}
+      onRevived={cb.onRevived}
       videoSrc={live.videoFileName}
       toLive={s.clock.toLive}
       pinSourceSec={s.clock.toSourceSec}
@@ -97,13 +111,13 @@ const AppTimeline: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, live 
       sfxWords={s.sfxWords}
       sfxSelected={s.sfxSelection}
       onSelectSfx={s.selectSfxAndSeek}
-      overlayMarkers={overlayProps.overlayMarkers}
+      overlayMarkers={cb.overlayMarkers}
       overlayWords={s.overlayWords}
       overlaySelected={s.overlaySelection}
       onSelectOverlay={s.selectOverlayAndSeek}
       overlaySounds={s.overlaySoundsLive}
-      onAddOverlayAt={overlayProps.onAddOverlayAt}
-      onFindOverlayMatches={overlayProps.onFindOverlayMatches}
+      onAddOverlayAt={cb.onAddOverlayAt}
+      onFindOverlayMatches={cb.onFindOverlayMatches}
       suggestionChips={s.logoChips}
       onOpenSuggestion={s.openLogoSuggestion}
       redactions={s.mergedRedactions}

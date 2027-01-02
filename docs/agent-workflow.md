@@ -73,7 +73,7 @@ Never pass `--produce`, `--choreograph-captions` (alone), or `--screen-taste` wi
 ### Always pass these non-interactive flags on `produce`
 
 - `--no-llm` (disables all internal LLM calls, including ASR repair and scene-caption reconciliation)
-- `--no-open-editor` (use `--plan-only` + `bun run build:standalone --workdir <workdir> --compact -o <out.html>` when the user wants interactive standalone review without a live local server; add `--embed-video` only for small clips, and omit it for large >100 MB videos so the user streams the local file from disk)
+- `--no-open-editor` (use `--plan-only` + `bun run build:standalone --workdir <workdir> -o <out.html>` for Gemini Canvas review — omit `--embed-video` so HTML stays ~2 MB under Canvas's 12 MB cap and the user relinks their local Full-HD video with 1 click while keeping all agent cuts/captions/zooms/graphics; pass `--video-url <https://...>` for zero-click remote Full-HD streaming, or `--hosted-url` to generate a compressed `editor.html#p=...` link for the hosted GitHub Pages editor, or `ve pack <workdir>` for a `.clipyk` bundle)
 
 ---
 
