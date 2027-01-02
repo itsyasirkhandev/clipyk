@@ -143,7 +143,7 @@ function listJpgFiles(dir: string): string[] {
     .toSorted();
 }
 
-function compressWallpaperPreview(src: string, dst: string): Buffer {
+function compressWallpaperPreview(src: string, dst: string, fallbackThumbPath: string): Buffer {
   try {
     execFileSync(
       "ffmpeg",
@@ -152,7 +152,7 @@ function compressWallpaperPreview(src: string, dst: string): Buffer {
     );
     return readFileSync(dst);
   } catch {
-    return readFileSync(src);
+    return readFileSync(existsSync(fallbackThumbPath) ? fallbackThumbPath : src);
   }
 }
 
@@ -163,11 +163,19 @@ function encodeWallpaperThumbs(thumbsDir: string, map: Record<string, string>): 
   }
 }
 
-function encodeWallpaperImages(imagesDir: string, map: Record<string, string>): void {
+function encodeWallpaperImages(
+  imagesDir: string,
+  thumbsDir: string,
+  map: Record<string, string>,
+): void {
   const tmp = mkdtempSync(join(tmpdir(), "clipyk-wp-"));
   try {
     for (const name of listJpgFiles(imagesDir)) {
-      const bytes = compressWallpaperPreview(join(imagesDir, name), join(tmp, name));
+      const bytes = compressWallpaperPreview(
+        join(imagesDir, name),
+        join(tmp, name),
+        join(thumbsDir, name),
+      );
       map[`/wallpapers/images/${name}`] = `data:image/jpeg;base64,${bytes.toString("base64")}`;
     }
   } finally {
@@ -181,7 +189,7 @@ function encodeWallpapers(publicDir: string): Record<string, string> {
   const imagesDir = join(publicDir, "wallpapers", "images");
   if (!existsSync(thumbsDir) || !existsSync(imagesDir)) return map;
   encodeWallpaperThumbs(thumbsDir, map);
-  encodeWallpaperImages(imagesDir, map);
+  encodeWallpaperImages(imagesDir, thumbsDir, map);
   return map;
 }
 
