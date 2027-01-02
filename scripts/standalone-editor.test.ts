@@ -123,7 +123,6 @@ describe("build-standalone-editor CLI", () => {
         process.execPath,
         [
           join(REPO_ROOT, "scripts/build-standalone-editor.ts"),
-          "--no-build",
           "--workdir",
           workdir,
           "-o",
@@ -141,5 +140,5 @@ describe("build-standalone-editor CLI", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-  }, 20_000);
+  }, 30_000);
 });
