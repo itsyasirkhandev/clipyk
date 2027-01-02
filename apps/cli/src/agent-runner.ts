@@ -327,12 +327,16 @@ export function buildAgentLaunchSpec(opts: {
   };
 }
 
+function resolveAgentGraphicsMode(opts: ProduceOptions): GraphicsMode {
+  return opts.graphicsMode ?? (opts.produce ? "prebuilt" : "none");
+}
+
 function buildBriefBase(input: string, opts: ProduceOptions) {
   const inputPath = resolve(input);
   const outPath = resolve(opts.out ?? defaultOutPath(inputPath));
   const stem = basename(inputPath).replace(/\.[^.]+$/, "");
   const workdir = resolve(opts.workdir ?? join(dirname(outPath), `.clipyk-${stem}`));
-  const graphicsMode: GraphicsMode = opts.graphicsMode ?? (opts.produce ? "prebuilt" : "none");
+  const graphicsMode = resolveAgentGraphicsMode(opts);
   return {
     inputPath,
     outPath,

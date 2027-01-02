@@ -533,7 +533,7 @@ export async function runRedactionReportAndMotionStage(
     },
     cleanup: opts.cleanup,
     intent: opts.intent,
-    ...(args.graphicsMode ? { graphicsMode: args.graphicsMode } : {}),
+    graphicsMode: args.graphicsMode,
     transcript: args.rawTranscript,
     repairs: args.repairs.length > 0 ? args.repairs : undefined,
     ...(captionWordsDiffer(args.rawTranscript.words, args.transcript.words)

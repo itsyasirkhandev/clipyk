@@ -4,6 +4,8 @@ import {
   assembleScenes,
   carveKeptTakes,
   fillPlainCues,
+  type GraphicsMode,
+  type OverrideDoc,
   isAddedKey,
   keptClipStarts,
   pruneHidesInsideCuts,
@@ -192,6 +194,18 @@ function buildCliThemePatch(
   if (opts.accent) patch.accent = opts.accent;
   if (opts.accent2) patch.accent2 = opts.accent2;
   return patch;
+}
+
+function resolveProductionGraphicsMode(
+  opts: ProduceOptions,
+  overrideDoc: OverrideDoc,
+): { baseGraphicsMode?: GraphicsMode; resolvedGraphicsMode?: GraphicsMode } {
+  const baseGraphicsMode =
+    opts.graphicsMode ?? (opts.produce || opts.scenes ? "prebuilt" : undefined);
+  return {
+    baseGraphicsMode,
+    resolvedGraphicsMode: overrideDoc.graphicsMode ?? baseGraphicsMode,
+  };
 }
 
 export async function produce(inputArg: string, opts: ProduceOptions): Promise<ProduceResult> {
@@ -403,9 +417,10 @@ export async function produce(inputArg: string, opts: ProduceOptions): Promise<P
   });
   logCaptionThemeResolution(captionThemeRes);
   const watermark = resolveWatermark(opts.watermark, ingest.cfg.watermark);
-  const baseGraphicsMode =
-    opts.graphicsMode ?? (opts.produce || opts.scenes ? "prebuilt" : undefined);
-  const resolvedGraphicsMode = overrideDoc.graphicsMode ?? baseGraphicsMode;
+  const { baseGraphicsMode, resolvedGraphicsMode } = resolveProductionGraphicsMode(
+    opts,
+    overrideDoc,
+  );
 
   const overlays = await runOverlaysAndSfxStage({
     opts,
