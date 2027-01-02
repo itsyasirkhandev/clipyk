@@ -20,6 +20,7 @@ describe("ve capabilities", () => {
       "wallpaper",
       "video",
     ]);
+    expect(manifest.graphicsModes).toEqual(["none", "prebuilt", "custom", "hybrid"]);
     expect(manifest.sceneComponentIds.length).toBeGreaterThanOrEqual(26);
     expect(manifest.wizardExtras.some((e) => e.value === "frameBackground")).toBe(true);
   });

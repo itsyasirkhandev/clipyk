@@ -452,4 +452,18 @@ describe("coding-CLI agent and codex-cli roundtrip", () => {
     expect(videoBgOpts.frameBg).toBe("./loop.mp4");
     expect(videoBgOpts.framePadding).toBe(18);
   });
+
+  it("round-trips --graphics-mode (custom, hybrid) and elides default prebuilt", async () => {
+    const prebuiltArgv = produceArgv(answers({ graphics: true, graphicsMode: "prebuilt" }));
+    expect(prebuiltArgv).toContain("--produce");
+    expect(prebuiltArgv).not.toContain("--graphics-mode");
+
+    const customArgv = produceArgv(answers({ graphics: true, graphicsMode: "custom" }));
+    const customOpts = await parse(customArgv);
+    expect(customOpts.graphicsMode).toBe("custom");
+
+    const hybridArgv = produceArgv(answers({ graphics: true, graphicsMode: "hybrid" }));
+    const hybridOpts = await parse(hybridArgv);
+    expect(hybridOpts.graphicsMode).toBe("hybrid");
+  });
 });

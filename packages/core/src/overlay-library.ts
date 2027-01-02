@@ -20,7 +20,7 @@ export const LIBRARY_INDEX_FILE = "library.json";
 /** Upload cap (plan Global Constraints): checked BEFORE sniffing or writing. */
 export const LIBRARY_MAX_BYTES = 20 * 1024 * 1024;
 
-export type OverlayKind = "logo" | "image" | "gif";
+export type OverlayKind = "logo" | "image" | "gif" | "custom-graphic";
 export type OverlayLook = "overlay" | "card";
 /**
  * `jpg`, never `jpeg`: the staged file's extension downstream is derived from
@@ -50,7 +50,7 @@ export interface LoadedLibraryEntry extends LibraryEntry {
 /** Library entry ids (plan Global Constraints "Ids"). */
 const ENTRY_ID_RE = /^[a-z0-9][a-z0-9-]*$/;
 
-const OverlayKindSchema = z.enum(["logo", "image", "gif"]);
+const OverlayKindSchema = z.enum(["logo", "image", "gif", "custom-graphic"]);
 
 export const LibraryEntrySchema: z.ZodType<LibraryEntry> = z.object({
   id: z.string().regex(ENTRY_ID_RE),

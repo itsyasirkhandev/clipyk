@@ -659,6 +659,7 @@ export async function produceWizard(cfg: ProduceWizardConfig = {}): Promise<stri
     resolution: selection.resolution,
     cleanup: selection.cleanup,
     graphics: selection.graphics,
+    graphicsMode: selection.graphicsMode,
     intent: selection.intent,
     out,
     review: selection.review,

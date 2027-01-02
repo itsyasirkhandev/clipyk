@@ -161,7 +161,11 @@ export type ProductionSfx = z.infer<typeof ProductionSfxSchema>;
  * is decided by `ext`, never by `kind`, so a mislabelled entry cannot turn a
  * GIF still or feed a PNG to the GIF decoder.
  */
-export const OverlayKindSchema = z.enum(["logo", "image", "gif"]);
+export const GRAPHICS_MODES = ["none", "prebuilt", "custom", "hybrid"] as const;
+export const GraphicsModeSchema = z.enum(GRAPHICS_MODES);
+export type GraphicsMode = z.infer<typeof GraphicsModeSchema>;
+
+export const OverlayKindSchema = z.enum(["logo", "image", "gif", "custom-graphic"]);
 export const OverlayLookSchema = z.enum(["overlay", "card"]);
 
 export const OverlayEntrySnapshotSchema = z.object({
@@ -169,7 +173,7 @@ export const OverlayEntrySnapshotSchema = z.object({
   name: z.string().min(1),
   names: z.array(z.string().min(1)).min(1),
   kind: OverlayKindSchema,
-  ext: z.enum(["png", "jpg", "webp", "svg", "gif"]),
+  ext: z.enum(["png", "jpg", "webp", "svg", "gif", "webm", "mov"]),
   look: OverlayLookSchema.optional(),
   /** An sfx sound id, or `null` for silent. Absent means the `pop` default. */
   sound: z.string().min(1).nullable().optional(),
@@ -322,6 +326,8 @@ export const ProductionSchema = z.object({
   cleanup: CleanupLevelSchema,
   /** User intent for the producer brain ("educational video about agents…"). */
   intent: z.string().optional(),
+  /** Graphics style chosen for this production (`none` | `prebuilt` | `custom` | `hybrid`). */
+  graphicsMode: GraphicsModeSchema.optional(),
   /**
    * The RAW ASR transcript. `analysis` and `cutlist` index into this array,
    * so it must stay the untouched one — see `repairs` for the corrections

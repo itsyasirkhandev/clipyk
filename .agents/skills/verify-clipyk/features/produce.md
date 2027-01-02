@@ -6,7 +6,7 @@
 
 - `produce-offline-render` renders a finished H.264 + AAC MP4 with burned-in captions using `--transcript`, `--no-llm`, `--no-open-editor`, and `--no-youtube`.
 - `produce-plan-only` stages `production.json` and `render-props.json` without rendering via `--plan-only` (or `--no-render`).
-- `produce-scenes` overlays custom motion-graphics cards and captions supplied via `--scenes <scenes.json>` without an LLM.
+- `produce-scenes` overlays prebuilt motion-graphics cards supplied via `--scenes <scenes.json>` (and supports `--graphics-mode none|prebuilt|custom|hybrid`) without an LLM.
 - `produce-clip-window` renders a bounded time range with `--clip-window <start:end>`.
 - `produce-color-grade` applies preset or `.cube` LUT color grading via `--color-grade`.
 - `produce-shrink` creates a size-capped companion video or animated GIF after rendering via `--shrink <preset|size>`.

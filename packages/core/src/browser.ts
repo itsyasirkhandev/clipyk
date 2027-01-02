@@ -229,7 +229,9 @@ export {
   type OverlayIssue,
 } from "./overlay-cues";
 export { suggestionIdFor, visibleSuggestions, type VisibleSuggestion } from "./logo-suggestions";
+export { GRAPHICS_MODES, GraphicsModeSchema } from "./schema";
 export type {
+  GraphicsMode,
   LogoCandidate,
   LogoSuggestion,
   OverlayEntrySnapshot,

@@ -81,4 +81,59 @@ describe("coding-CLI agent workflow (--agent)", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it("threads graphicsMode into BRIEF.json and tailors PROMPT.md for custom vs prebuilt", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "clipyk-agent-gfxmode-"));
+    try {
+      const custom = await runCodingAgentWorkflow(
+        join(dir, "clip.mp4"),
+        {
+          cleanup: "standard",
+          render: true,
+          mezzanine: false,
+          aspect: "16:9",
+          resolution: "1080",
+          produce: true,
+          graphicsMode: "custom",
+          agent: "codex",
+          agentPromptOnly: true,
+          workdir: join(dir, "work-custom"),
+        },
+        { hasBin: () => true },
+      );
+      const customBrief = JSON.parse(readFileSync(custom.briefPath, "utf8")) as {
+        graphicsMode: string;
+        deterministicProduceCommand: string;
+      };
+      expect(customBrief.graphicsMode).toBe("custom");
+      expect(customBrief.deterministicProduceCommand).toContain("--graphics-mode custom");
+      expect(readFileSync(custom.promptPath, "utf8")).toContain("custom-graphic");
+
+      const prebuilt = await runCodingAgentWorkflow(
+        join(dir, "clip.mp4"),
+        {
+          cleanup: "standard",
+          render: true,
+          mezzanine: false,
+          aspect: "16:9",
+          resolution: "1080",
+          produce: true,
+          graphicsMode: "prebuilt",
+          agent: "codex",
+          agentPromptOnly: true,
+          workdir: join(dir, "work-prebuilt"),
+        },
+        { hasBin: () => true },
+      );
+      const prebuiltBrief = JSON.parse(readFileSync(prebuilt.briefPath, "utf8")) as {
+        graphicsMode: string;
+        deterministicProduceCommand: string;
+      };
+      expect(prebuiltBrief.graphicsMode).toBe("prebuilt");
+      expect(prebuiltBrief.deterministicProduceCommand).not.toContain("--graphics-mode");
+      expect(readFileSync(prebuilt.promptPath, "utf8")).toContain("--graphics-mode prebuilt");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

@@ -586,3 +586,17 @@ describe("setCaptionTheme (the global Captions theme select)", () => {
     expect(s.doc.captionTheme).toBe("boxed");
   });
 });
+
+describe("setGraphicsMode (global Prebuilt vs Custom graphics choice)", () => {
+  it("stores a graphics mode, deletes on undefined, and round-trips through OverrideDocSchema", () => {
+    let s = editReducer(initialEditState(), { type: "setGraphicsMode", value: "custom" });
+    expect(s.doc.graphicsMode).toBe("custom");
+    expect(OverrideDocSchema.safeParse(s.doc).success).toBe(true);
+    s = editReducer(s, { type: "undo" });
+    expect(s.doc.graphicsMode).toBeUndefined();
+    s = editReducer(s, { type: "redo" });
+    expect(s.doc.graphicsMode).toBe("custom");
+    s = editReducer(s, { type: "setGraphicsMode", value: undefined });
+    expect("graphicsMode" in s.doc).toBe(false);
+  });
+});

@@ -4,6 +4,7 @@ import type {
   CaptionChoreography,
   CaptionKeyMigration,
   CaptionThemeId,
+  GraphicsMode,
   SceneCue,
   Theme,
 } from "@clipyk/core/browser";
@@ -38,6 +39,8 @@ export type RawRenderProps = PlayerProductionProps & {
   baseCaptionLines?: PlayerProductionProps["captionLines"];
   /** Baseline caption theme before `overrides.json` is applied. */
   baseCaptionTheme?: CaptionThemeId;
+  /** Baseline graphics mode before `overrides.json` is applied. */
+  baseGraphicsMode?: GraphicsMode;
   /** Validated caption choreography from `render-props.json`. */
   captionChoreography?: CaptionChoreography;
   /** True only when the last produce was run with `--no-captions`. */

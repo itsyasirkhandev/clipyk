@@ -29,6 +29,7 @@ import {
   type CaptionChoreography,
   type CaptionLine,
   type CaptionThemeId,
+  type GraphicsMode,
   type ContentRect,
   type FaceBox,
   type ZoomRegion,
@@ -428,6 +429,8 @@ export async function runVisualsAndPropsStage(args: {
   captionTheme: CaptionThemeId;
   baseCaptionTheme: CaptionThemeId;
   captionChoreography?: CaptionChoreography;
+  graphicsMode?: GraphicsMode;
+  baseGraphicsMode?: GraphicsMode;
   watermark: boolean;
 }) {
   logPerSceneFraming(args.framingPlan, args.map, args.graphicCues, args.frame);
@@ -547,6 +550,8 @@ export async function runVisualsAndPropsStage(args: {
       captionTheme: args.captionTheme,
       baseCaptionTheme: args.baseCaptionTheme,
       captionChoreography: args.captionChoreography,
+      graphicsMode: args.graphicsMode,
+      baseGraphicsMode: args.baseGraphicsMode,
     }),
   };
   await writeFile(join(args.work, "render-props.json"), JSON.stringify(props, null, 2));

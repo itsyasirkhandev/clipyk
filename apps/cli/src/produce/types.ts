@@ -3,6 +3,7 @@ import type {
   AudioEnhancePreset,
   CaptionThemeId,
   CleanupLevel,
+  GraphicsMode,
   CoverStyleId,
   LlmEffort,
   OcrWorkerLike,
@@ -72,6 +73,8 @@ export interface ProduceOptions {
   scenes?: string;
   /** Run the producer brain to plan scenes. */
   produce?: boolean;
+  /** Graphics style: none | prebuilt | custom | hybrid. */
+  graphicsMode?: GraphicsMode;
   intent?: string;
   provider?: ProviderName;
   /** Delegate the full editorial + AI graphics + render workflow to a coding CLI agent. */

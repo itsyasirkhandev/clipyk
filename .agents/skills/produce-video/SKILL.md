@@ -76,9 +76,12 @@ Present all core CLI wizard steps (split across 2 compact interactive prompt rou
    - `standard` — Recommended balance (pause tightening + filler removal) **[default]**
    - `aggressive` — Tighter pacing (`>= 0.5s` pauses)
    - `tight` — For reels: closes short hesitations too (`>= 0.3s`)
-5. **Graphics & Creative Intent** (`--scenes`):
-   - `No, keep it fast` — Captions and cuts only **[default]**
-   - `Yes, plan graphics` — Title cards and motion overlays *(if chosen, ask for creative intent: what the video is about / key points to highlight)*
+5. **Graphics & Creative Intent** (`--graphics-mode` + `--scenes` / custom alpha overlays):
+   - `No graphics` (`none`) — Captions and cuts only **[default]**
+   - `Prebuilt graphics` (`prebuilt`) — Built-in ClipYK scene cards (live-editable in web editor via `scenes.json`)
+   - `Custom animated graphics` (`custom`) — Bespoke `@clipyk/renderer` Canvas/alpha overlays (`custom-video-graphics` skill, wired as `custom-graphic` overlays for 1:1 editor ↔ FFmpeg parity)
+   - `Hybrid` (`hybrid`) — Prebuilt lower-thirds + custom animated hero/comparison overlays
+   - *(If `prebuilt`, `custom`, or `hybrid` is chosen, ask for creative intent: what the video is about / key points to highlight.)*
 6. **Transcription Engine & Caption Language**:
    - **Remote with Groq Whisper** (`--groq`) — fast cloud transcription (auto-chunked for >24 MB recordings; requires `GROQ_API_KEY` / `CLIPYK_WHISPER_API_KEY`)
    - **Local transcription** (omit `--groq`, uses `whisper-cli`) — offline, stays on machine *(if chosen, offer local model & language follow-up: `base.en`, `small.en` [default], `medium.en`, curated fine-tunes like `medium-urdu`, or custom path + `--whisper-language`)*

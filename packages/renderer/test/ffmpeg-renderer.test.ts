@@ -6,6 +6,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { loadConfig } from "@clipyk/core";
 import { defaultTheme } from "@clipyk/core/browser";
 import { renderCover } from "../src";
+import { appendOverlayFilters } from "../src/ffmpeg-filtergraph-post";
 import {
   buildFfmpegFilterGraph,
   buildFfmpegRenderArgs,
@@ -229,4 +230,32 @@ describe("generateCoverAss (native cover banner)", () => {
       }
     },
   );
+
+  it("treats .webm/.mov custom animated overlays as video streams (not looped stills or GIFs)", () => {
+    const parts: string[] = [];
+    const res = appendOverlayFilters(
+      parts,
+      "[v0]",
+      2,
+      [
+        {
+          filePath: "/tmp/custom-card.mov",
+          atSec: 1.5,
+          endSec: 5.0,
+          look: "overlay",
+          align: "center",
+          x: 100,
+          y: 120,
+          w: 640,
+          h: 360,
+        },
+      ],
+      "[vout]",
+      30,
+    );
+    expect(res.overlayInputs).toEqual([{ filePath: "/tmp/custom-card.mov", isGif: false }]);
+    const graph = parts.join(";");
+    expect(graph).toContain("trim=duration=3.500,setpts=PTS-STARTPTS");
+    expect(graph).not.toContain("loop=loop=-1");
+  });
 });

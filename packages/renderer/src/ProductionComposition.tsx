@@ -32,6 +32,7 @@ import {
   type CaptionChoreography,
   type CaptionLine,
   type CaptionThemeId,
+  type GraphicsMode,
   type ContentRectSegment,
   type FaceCrop,
   type FramingSegment,
@@ -228,6 +229,10 @@ export interface ProductionCompProps {
   captionTheme?: CaptionThemeId;
   /** Pre-override CLI/config caption theme, for editor reset fallback. */
   baseCaptionTheme?: CaptionThemeId;
+  /** Effective graphics mode (`none` | `prebuilt` | `custom` | `hybrid`). */
+  graphicsMode?: GraphicsMode;
+  /** Pre-override CLI/production graphics mode, for editor fallback. */
+  baseGraphicsMode?: GraphicsMode;
   /** Source-anchored AI caption choreography (--choreograph-captions), for editor live rebuilds. */
   captionChoreography?: CaptionChoreography;
 }
